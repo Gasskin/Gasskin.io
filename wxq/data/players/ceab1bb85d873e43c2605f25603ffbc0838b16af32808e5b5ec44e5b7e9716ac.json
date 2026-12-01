@@ -1,0 +1,181 @@
+{
+  "id": "老咒",
+  "matches": [
+    {
+      "matchId": 36,
+      "sheet": "将军杯3",
+      "matchInSheet": 5,
+      "headerRow": 29,
+      "row": 31,
+      "rank": 2.0,
+      "economy": 327.0,
+      "attack": 86.0,
+      "survival": 15.0,
+      "growth": 139.0,
+      "operation": 39.0,
+      "hero": "马可",
+      "lineup": "镜"
+    },
+    {
+      "matchId": 37,
+      "sheet": "将军杯3",
+      "matchInSheet": 6,
+      "headerRow": 36,
+      "row": 40,
+      "rank": 4.0,
+      "economy": 254.0,
+      "attack": 77.0,
+      "survival": 15.0,
+      "growth": 594.0,
+      "operation": 34.0,
+      "hero": "武凤",
+      "lineup": "三分"
+    },
+    {
+      "matchId": 38,
+      "sheet": "将军杯3",
+      "matchInSheet": 7,
+      "headerRow": 43,
+      "row": 48,
+      "rank": 5.0,
+      "economy": 209.0,
+      "attack": 51.0,
+      "survival": 14.0,
+      "growth": 268.0,
+      "operation": 30.0,
+      "hero": "阿离",
+      "lineup": "梦奇"
+    },
+    {
+      "matchId": 39,
+      "sheet": "将军杯3",
+      "matchInSheet": 8,
+      "headerRow": 50,
+      "row": 53,
+      "rank": 3.0,
+      "economy": 241.0,
+      "attack": 73.0,
+      "survival": 15.0,
+      "growth": 141.0,
+      "operation": 37.0,
+      "hero": "弈星",
+      "lineup": "其他"
+    }
+  ],
+  "matchCount": 4,
+  "totals": {
+    "rank": 14.0,
+    "economy": 1031.0,
+    "attack": 287.0,
+    "survival": 59.0,
+    "growth": 1142.0,
+    "operation": 140.0
+  },
+  "averages": {
+    "rank": 3.5,
+    "economy": 257.75,
+    "attack": 71.75,
+    "survival": 14.75,
+    "growth": 285.5,
+    "operation": 35.0
+  },
+  "winCount": 0,
+  "winRate": 0.0,
+  "top3Count": 2,
+  "top3Rate": 0.5,
+  "heroMatchCount": 4,
+  "heroes": [
+    {
+      "name": "马可",
+      "matchCount": 1,
+      "averageRank": 2.0,
+      "winCount": 0,
+      "winRate": 0.0,
+      "top3Count": 1,
+      "top3Rate": 1.0,
+      "lineupMatchCount": 1,
+      "lineups": [
+        {
+          "name": "镜",
+          "usageRate": 1.0,
+          "matchCount": 1,
+          "averageRank": 2.0,
+          "winCount": 0,
+          "winRate": 0.0,
+          "top3Count": 1,
+          "top3Rate": 1.0
+        }
+      ],
+      "usageRate": 0.25
+    },
+    {
+      "name": "弈星",
+      "matchCount": 1,
+      "averageRank": 3.0,
+      "winCount": 0,
+      "winRate": 0.0,
+      "top3Count": 1,
+      "top3Rate": 1.0,
+      "lineupMatchCount": 1,
+      "lineups": [
+        {
+          "name": "其他",
+          "usageRate": 1.0,
+          "matchCount": 1,
+          "averageRank": 3.0,
+          "winCount": 0,
+          "winRate": 0.0,
+          "top3Count": 1,
+          "top3Rate": 1.0
+        }
+      ],
+      "usageRate": 0.25
+    },
+    {
+      "name": "武凤",
+      "matchCount": 1,
+      "averageRank": 4.0,
+      "winCount": 0,
+      "winRate": 0.0,
+      "top3Count": 0,
+      "top3Rate": 0.0,
+      "lineupMatchCount": 1,
+      "lineups": [
+        {
+          "name": "三分",
+          "usageRate": 1.0,
+          "matchCount": 1,
+          "averageRank": 4.0,
+          "winCount": 0,
+          "winRate": 0.0,
+          "top3Count": 0,
+          "top3Rate": 0.0
+        }
+      ],
+      "usageRate": 0.25
+    },
+    {
+      "name": "阿离",
+      "matchCount": 1,
+      "averageRank": 5.0,
+      "winCount": 0,
+      "winRate": 0.0,
+      "top3Count": 0,
+      "top3Rate": 0.0,
+      "lineupMatchCount": 1,
+      "lineups": [
+        {
+          "name": "梦奇",
+          "usageRate": 1.0,
+          "matchCount": 1,
+          "averageRank": 5.0,
+          "winCount": 0,
+          "winRate": 0.0,
+          "top3Count": 0,
+          "top3Rate": 0.0
+        }
+      ],
+      "usageRate": 0.25
+    }
+  ]
+}
