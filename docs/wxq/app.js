@@ -102,9 +102,12 @@ function drawRadar(player, comparison) {
     svgNode('title', { id: 'radar-title' }, `${player.id}与${comparison.name}的平均数据对比`),
     svgNode('desc', { id: 'radar-description' }, `绿色实线代表${player.id}，黄色实线代表${comparison.name}。`)
   );
+  const cx = 330;
+  const cy = 235;
+  const radius = 160;
   const point = (i, ratio) => {
     const angle = -Math.PI / 2 + i * 2 * Math.PI / index.metrics.length;
-    return [270 + Math.cos(angle) * 160 * ratio, 235 + Math.sin(angle) * 160 * ratio];
+    return [cx + Math.cos(angle) * radius * ratio, cy + Math.sin(angle) * radius * ratio];
   };
   const points = ratios => ratios.map((ratio, i) => point(i, ratio).join(',')).join(' ');
   for (let ring = 5; ring >= 1; ring--) {
@@ -114,11 +117,30 @@ function drawRadar(player, comparison) {
     }));
   }
   index.metrics.forEach((metric, i) => {
+    const angle = -Math.PI / 2 + i * 2 * Math.PI / index.metrics.length;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
     const [x, y] = point(i, 1);
-    chart.append(svgNode('line', { x1: 270, y1: 235, x2: x, y2: y, stroke: '#2b3947' }));
-    const [labelX, labelY] = point(i, 1.26);
-    chart.append(svgNode('text', { x: labelX, y: labelY, fill: '#e4e7ec', 'font-size': 20, 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, metric.label));
-    chart.append(svgNode('text', { x: labelX, y: labelY + 24, fill: '#b2bed0', 'font-size': 14, 'text-anchor': 'middle' }, `上限 ${format(metric.max)}`));
+    chart.append(svgNode('line', { x1: cx, y1: cy, x2: x, y2: y, stroke: '#2b3947' }));
+    let anchor = 'middle';
+    let labelX = cx + cos * radius * 1.26;
+    let labelY = cy + sin * radius * 1.26;
+    if (Math.abs(cos) >= 0.15 && sin < 0.3) {
+      anchor = cos > 0 ? 'start' : 'end';
+      labelX = x + (cos > 0 ? 18 : -18);
+      labelY = y - 8;
+    } else if (Math.abs(cos) >= 0.15) {
+      labelY = cy + sin * radius * 1.22;
+    }
+    chart.append(svgNode('text', { x: labelX, y: labelY, fill: '#e4e7ec', 'font-size': 20, 'text-anchor': anchor, 'dominant-baseline': 'middle' }, metric.label));
+    const valueText = svgNode('text', { x: labelX, y: labelY + 24, 'font-size': 13.5, 'text-anchor': anchor });
+    valueText.append(
+      svgNode('tspan', { fill: '#6ed7bd' }, format(player.averages[metric.key])),
+      svgNode('tspan', { fill: '#b2bed0' }, ' / '),
+      svgNode('tspan', { fill: '#f5d45c' }, format(comparison.averages[metric.key])),
+      svgNode('tspan', { fill: '#b2bed0' }, ` / ${format(metric.max)}`)
+    );
+    chart.append(valueText);
   });
   for (const [values, color, name] of [
     [comparison.averages, '#f5d45c', comparison.name],

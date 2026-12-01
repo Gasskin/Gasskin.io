@@ -83,8 +83,15 @@ tbody tr:hover { background: #ffffff04; }
 .lineups-table th:first-child, .lineups-table td:first-child { text-align: left; }
 .lineups-table th { color: var(--muted); font-size: 13px; font-weight: 400; }
 .lineups-table td:first-child { font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
+.global-lineups-table { width: auto; table-layout: fixed; }
+.global-lineups-table th, .global-lineups-table td { text-align: left; }
+.global-lineups-table .sort-col { justify-content: flex-start; }
 .global-lineups-table th:first-child, .global-lineups-table td:first-child { width: 48px; color: var(--muted); font-weight: 400; }
-.global-lineups-table th:nth-child(2), .global-lineups-table td:nth-child(2) { text-align: left; font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
+.global-lineups-table th:nth-child(2), .global-lineups-table td:nth-child(2) { width: 220px; text-align: left; font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
+.global-lineups-table th:nth-child(3), .global-lineups-table td:nth-child(3),
+.global-lineups-table th:nth-child(4), .global-lineups-table td:nth-child(4) { width: 108px; }
+.global-lineups-table th:nth-child(5), .global-lineups-table td:nth-child(5),
+.global-lineups-table th:nth-child(6), .global-lineups-table td:nth-child(6) { width: 96px; }
 .global-lineups-table thead th { position: sticky; top: 0; background: #0d131b; z-index: 1; }
 .expandable-row { cursor: pointer; }
 .expandable-row:hover { background: #ffffff07; }
@@ -121,7 +128,7 @@ tbody tr:hover { background: #ffffff04; }
   .player-identity { flex: auto; width: 100%; gap: 8px 16px; }
   .player-stats { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .values { padding: 16px 14px 8px; }
-  figure { height: auto; aspect-ratio: 540 / 470; }
+  figure { height: auto; aspect-ratio: 660 / 470; }
   .lineup-search { width: 100%; }
   .table-scroll { max-height: 70dvh; padding: 0 10px 8px; }
 }
