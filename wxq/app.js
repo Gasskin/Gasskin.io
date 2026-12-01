@@ -2,14 +2,24 @@ const byId = id => document.getElementById(id);
 const format = value => Number(value).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const formatPercent = value => `${(Number(value) * 100).toLocaleString('zh-CN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
+const DEFAULT_SORT_DIR = {
+  averageRank: 'asc',
+  matchCount: 'desc',
+  usageRate: 'desc',
+  winRate: 'desc',
+  top3Rate: 'desc',
+};
+
 let index;
 let selectedId;
+let selectedHeroName = '';
 let comparisonId = '';
 let activeView = 'players';
-let playerSort = 'averageRank';
-let playerHeroSort = 'usageRate';
-let heroSort = 'averageRank';
-const expandedHeroes = new Set();
+const playerSort = { key: 'averageRank', dir: 'asc' };
+const playerHeroSort = { key: 'usageRate', dir: 'desc' };
+const heroSort = { key: 'averageRank', dir: 'asc' };
+const heroLineupSort = { key: 'usageRate', dir: 'desc' };
+const heroPlayerSort = { key: 'matchCount', dir: 'desc' };
 const expandedPlayerHeroes = new Set();
 
 async function readJson(path) {
@@ -29,29 +39,39 @@ function compareText(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-function comparePlayers(a, b, sortKey = playerSort) {
-  if (sortKey === 'winRate') {
-    return b.winRate - a.winRate || a.averageRank - b.averageRank || b.matchCount - a.matchCount || compareText(a.id, b.id);
+function compareMetric(aVal, bVal, dir) {
+  return dir === 'asc' ? aVal - bVal : bVal - aVal;
+}
+
+function toggleSort(state, key) {
+  if (state.key === key) {
+    state.dir = state.dir === 'asc' ? 'desc' : 'asc';
+  } else {
+    state.key = key;
+    state.dir = DEFAULT_SORT_DIR[key] || 'desc';
   }
-  if (sortKey === 'top3Rate') {
-    return b.top3Rate - a.top3Rate || a.averageRank - b.averageRank || b.matchCount - a.matchCount || compareText(a.id, b.id);
-  }
+}
+
+function syncSortButtons(container, sortState) {
+  container.querySelectorAll('.sort-col').forEach(button => {
+    const key = button.dataset.sort;
+    const active = key === sortState.key;
+    button.setAttribute('aria-pressed', String(active));
+    const dir = active ? sortState.dir : (DEFAULT_SORT_DIR[key] || 'desc');
+    const arrow = button.querySelector('.sort-arrow');
+    if (arrow) arrow.textContent = dir === 'asc' ? '↑' : '↓';
+  });
+}
+
+function comparePlayers(a, b, sort = playerSort) {
+  const primary = compareMetric(a[sort.key], b[sort.key], sort.dir);
+  if (primary) return primary;
   return a.averageRank - b.averageRank || b.matchCount - a.matchCount || compareText(a.id, b.id);
 }
 
-function compareHeroes(a, b, sortKey = heroSort) {
-  if (sortKey === 'usageRate') {
-    return b.usageRate - a.usageRate || b.matchCount - a.matchCount || a.averageRank - b.averageRank || compareText(a.name, b.name);
-  }
-  if (sortKey === 'winRate') {
-    return b.winRate - a.winRate || a.averageRank - b.averageRank || b.matchCount - a.matchCount || compareText(a.name, b.name);
-  }
-  if (sortKey === 'top3Rate') {
-    return b.top3Rate - a.top3Rate || a.averageRank - b.averageRank || b.matchCount - a.matchCount || compareText(a.name, b.name);
-  }
-  if (sortKey === 'matchCount') {
-    return b.matchCount - a.matchCount || a.averageRank - b.averageRank || compareText(a.name, b.name);
-  }
+function compareHeroes(a, b, sort = heroSort) {
+  const primary = compareMetric(a[sort.key], b[sort.key], sort.dir);
+  if (primary) return primary;
   return a.averageRank - b.averageRank || b.matchCount - a.matchCount || compareText(a.name, b.name);
 }
 
@@ -61,9 +81,7 @@ function sortedPlayers() {
 
 function renderPlayers() {
   if (!index) return;
-  byId('player-sort').querySelectorAll('.sort-col').forEach(button => {
-    button.setAttribute('aria-pressed', String(button.dataset.sort === playerSort));
-  });
+  syncSortButtons(byId('player-sort'), playerSort);
   const query = byId('search').value.trim().toLocaleLowerCase();
   const fragment = document.createDocumentFragment();
   sortedPlayers().forEach((player, position) => {
@@ -78,9 +96,9 @@ function renderPlayers() {
     button.append(
       element('span', 'position', String(position + 1).padStart(2, '0')),
       name,
-      element('span', `list-metric${playerSort === 'averageRank' ? ' is-active' : ''}`, format(player.averageRank)),
-      element('span', `list-metric${playerSort === 'winRate' ? ' is-active' : ''}`, formatPercent(player.winRate)),
-      element('span', `list-metric${playerSort === 'top3Rate' ? ' is-active' : ''}`, formatPercent(player.top3Rate))
+      element('span', `list-metric${playerSort.key === 'averageRank' ? ' is-active' : ''}`, format(player.averageRank)),
+      element('span', `list-metric${playerSort.key === 'winRate' ? ' is-active' : ''}`, formatPercent(player.winRate)),
+      element('span', `list-metric${playerSort.key === 'top3Rate' ? ' is-active' : ''}`, formatPercent(player.top3Rate))
     );
     button.addEventListener('click', () => selectPlayer(player));
     fragment.append(button);
@@ -206,9 +224,7 @@ function heroNameCell(hero, expanded, onToggle) {
 }
 
 function renderPlayerHeroes(player) {
-  byId('player-hero-sort').querySelectorAll('.sort-col').forEach(button => {
-    button.setAttribute('aria-pressed', String(button.dataset.sort === playerHeroSort));
-  });
+  syncSortButtons(byId('player-hero-sort'), playerHeroSort);
   const heroes = [...(player.heroes || [])].sort((a, b) => compareHeroes(a, b, playerHeroSort));
   byId('player-heroes-summary').textContent = heroes.length
     ? `共 ${heroes.length} 位棋手 · ${player.heroMatchCount} 场记录`
@@ -229,11 +245,11 @@ function renderPlayerHeroes(player) {
     }
     row.append(
       heroNameCell(hero, expanded, toggle),
-      element('td', playerHeroSort === 'matchCount' ? 'metric-highlight' : '', String(hero.matchCount)),
-      element('td', playerHeroSort === 'usageRate' ? 'metric-highlight' : '', formatPercent(hero.usageRate)),
-      element('td', playerHeroSort === 'averageRank' ? 'metric-highlight' : '', format(hero.averageRank)),
-      element('td', playerHeroSort === 'winRate' ? 'metric-highlight' : '', formatPercent(hero.winRate)),
-      element('td', playerHeroSort === 'top3Rate' ? 'metric-highlight' : '', formatPercent(hero.top3Rate))
+      element('td', playerHeroSort.key === 'matchCount' ? 'metric-highlight' : '', String(hero.matchCount)),
+      element('td', playerHeroSort.key === 'usageRate' ? 'metric-highlight' : '', formatPercent(hero.usageRate)),
+      element('td', playerHeroSort.key === 'averageRank' ? 'metric-highlight' : '', format(hero.averageRank)),
+      element('td', playerHeroSort.key === 'winRate' ? 'metric-highlight' : '', formatPercent(hero.winRate)),
+      element('td', playerHeroSort.key === 'top3Rate' ? 'metric-highlight' : '', formatPercent(hero.top3Rate))
     );
     fragment.append(row);
     if (expanded) {
@@ -244,11 +260,11 @@ function renderPlayerHeroes(player) {
         nameCell.append(element('span', 'sub-name', lineup.name));
         sub.append(
           nameCell,
-          element('td', playerHeroSort === 'matchCount' ? 'metric-highlight' : '', String(lineup.matchCount)),
-          element('td', playerHeroSort === 'usageRate' ? 'metric-highlight' : '', formatPercent(lineup.usageRate)),
-          element('td', playerHeroSort === 'averageRank' ? 'metric-highlight' : '', format(lineup.averageRank)),
-          element('td', playerHeroSort === 'winRate' ? 'metric-highlight' : '', formatPercent(lineup.winRate)),
-          element('td', playerHeroSort === 'top3Rate' ? 'metric-highlight' : '', formatPercent(lineup.top3Rate))
+          element('td', playerHeroSort.key === 'matchCount' ? 'metric-highlight' : '', String(lineup.matchCount)),
+          element('td', playerHeroSort.key === 'usageRate' ? 'metric-highlight' : '', formatPercent(lineup.usageRate)),
+          element('td', playerHeroSort.key === 'averageRank' ? 'metric-highlight' : '', format(lineup.averageRank)),
+          element('td', playerHeroSort.key === 'winRate' ? 'metric-highlight' : '', formatPercent(lineup.winRate)),
+          element('td', playerHeroSort.key === 'top3Rate' ? 'metric-highlight' : '', formatPercent(lineup.top3Rate))
         );
         fragment.append(sub);
       }
@@ -275,68 +291,129 @@ function selectPlayer(player) {
   byId('player-status').textContent = '';
 }
 
+function renderHeroDetail(hero) {
+  if (!hero) {
+    byId('hero-detail-content').hidden = true;
+    byId('hero-detail-empty').hidden = false;
+    return;
+  }
+  byId('hero-detail-name').textContent = hero.name;
+  byId('hero-average-rank').textContent = format(hero.averageRank);
+  byId('hero-win-rate').textContent = formatPercent(hero.winRate);
+  byId('hero-top3-rate').textContent = formatPercent(hero.top3Rate);
+  byId('hero-match-count').textContent = hero.matchCount;
+
+  syncSortButtons(byId('hero-lineup-sort'), heroLineupSort);
+  const lineups = [...(hero.lineups || [])].sort((a, b) => compareHeroes(a, b, heroLineupSort));
+  byId('hero-lineups-summary').textContent = lineups.length
+    ? `共 ${lineups.length} 套阵容 · ${hero.lineupMatchCount ?? hero.matchCount} 场记录`
+    : '';
+  const lineupFragment = document.createDocumentFragment();
+  for (const lineup of lineups) {
+    const row = element('tr');
+    row.append(
+      element('td', '', lineup.name),
+      element('td', heroLineupSort.key === 'matchCount' ? 'metric-highlight' : '', String(lineup.matchCount)),
+      element('td', heroLineupSort.key === 'usageRate' ? 'metric-highlight' : '', formatPercent(lineup.usageRate)),
+      element('td', heroLineupSort.key === 'averageRank' ? 'metric-highlight' : '', format(lineup.averageRank)),
+      element('td', heroLineupSort.key === 'winRate' ? 'metric-highlight' : '', formatPercent(lineup.winRate)),
+      element('td', heroLineupSort.key === 'top3Rate' ? 'metric-highlight' : '', formatPercent(lineup.top3Rate))
+    );
+    lineupFragment.append(row);
+  }
+  byId('hero-lineups').replaceChildren(lineupFragment);
+  byId('no-hero-lineups').hidden = lineups.length > 0;
+
+  syncSortButtons(byId('hero-player-sort'), heroPlayerSort);
+  const heroPlayers = [];
+  for (const player of index.players) {
+    const entry = (player.heroes || []).find(item => item.name === hero.name);
+    if (!entry) continue;
+    heroPlayers.push({
+      name: player.id,
+      matchCount: entry.matchCount,
+      averageRank: entry.averageRank,
+      winRate: entry.winRate,
+      top3Rate: entry.top3Rate,
+    });
+  }
+  heroPlayers.sort((a, b) => compareHeroes(a, b, heroPlayerSort));
+  byId('hero-players-summary').textContent = heroPlayers.length ? `共 ${heroPlayers.length} 位玩家` : '';
+  const playerFragment = document.createDocumentFragment();
+  for (const item of heroPlayers) {
+    const row = element('tr');
+    row.append(
+      element('td', '', item.name),
+      element('td', heroPlayerSort.key === 'matchCount' ? 'metric-highlight' : '', String(item.matchCount)),
+      element('td', heroPlayerSort.key === 'averageRank' ? 'metric-highlight' : '', format(item.averageRank)),
+      element('td', heroPlayerSort.key === 'winRate' ? 'metric-highlight' : '', formatPercent(item.winRate)),
+      element('td', heroPlayerSort.key === 'top3Rate' ? 'metric-highlight' : '', formatPercent(item.top3Rate))
+    );
+    playerFragment.append(row);
+  }
+  byId('hero-players').replaceChildren(playerFragment);
+  byId('no-hero-players').hidden = heroPlayers.length > 0;
+
+  byId('hero-detail-content').hidden = false;
+  byId('hero-detail-empty').hidden = true;
+}
+
+function selectHero(hero) {
+  selectedHeroName = hero ? hero.name : '';
+  byId('hero-list').querySelectorAll('tr.hero-row').forEach(row => {
+    row.setAttribute('aria-selected', String(row.dataset.name === selectedHeroName));
+  });
+  renderHeroDetail(hero);
+}
+
 function renderHeroes() {
   if (!index) return;
-  byId('hero-sort').querySelectorAll('.sort-col').forEach(button => {
-    button.setAttribute('aria-pressed', String(button.dataset.sort === heroSort));
-  });
+  syncSortButtons(byId('hero-sort'), heroSort);
   const allHeroes = index.heroes || [];
   byId('hero-total').textContent = allHeroes.length
     ? `共 ${allHeroes.length} 位棋手 · ${index.heroRecordCount} 条有效记录`
     : '暂无棋手记录';
   const query = byId('hero-search').value.trim().toLocaleLowerCase();
   const ordered = [...allHeroes].sort((a, b) => compareHeroes(a, b, heroSort));
+  if (!selectedHeroName && ordered.length) selectedHeroName = ordered[0].name;
   const fragment = document.createDocumentFragment();
   let visibleCount = 0;
   ordered.forEach((hero, position) => {
     const heroMatched = !query || hero.name.toLocaleLowerCase().includes(query);
-    const matchedLineups = (hero.lineups || []).filter(item => item.name.toLocaleLowerCase().includes(query));
-    if (!heroMatched && !matchedLineups.length) return;
+    const lineupMatched = (hero.lineups || []).some(item => item.name.toLocaleLowerCase().includes(query));
+    if (!heroMatched && !lineupMatched) return;
     visibleCount += 1;
-    const hasLineups = (hero.lineups?.length || 0) > 0;
-    const autoExpand = Boolean(query) && !heroMatched && matchedLineups.length > 0;
-    const expanded = hasLineups && (expandedHeroes.has(hero.name) || autoExpand);
-    const toggle = () => {
-      if (expandedHeroes.has(hero.name)) expandedHeroes.delete(hero.name);
-      else expandedHeroes.add(hero.name);
-      renderHeroes();
-    };
-    const row = element('tr', hasLineups ? 'expandable-row' : '');
-    if (hasLineups) {
-      row.setAttribute('aria-expanded', String(expanded));
-      row.addEventListener('click', toggle);
-    }
+    const row = element('tr', 'hero-row');
+    row.dataset.name = hero.name;
+    row.tabIndex = 0;
+    row.setAttribute('aria-selected', String(hero.name === selectedHeroName));
+    row.addEventListener('click', () => selectHero(hero));
+    row.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        selectHero(hero);
+      }
+    });
+    const nameCell = element('td');
+    const nameWrap = element('span', 'hero-name-cell');
+    nameWrap.append(element('span', '', hero.name));
+    const subCount = hero.lineups?.length || 0;
+    if (subCount) nameWrap.append(element('span', 'hero-subcount', `${subCount} 套阵容`));
+    nameCell.append(nameWrap);
     row.append(
       element('td', '', String(position + 1).padStart(2, '0')),
-      heroNameCell(hero, expanded, toggle),
-      element('td', heroSort === 'matchCount' ? 'metric-highlight' : '', String(hero.matchCount)),
-      element('td', heroSort === 'averageRank' ? 'metric-highlight' : '', format(hero.averageRank)),
-      element('td', heroSort === 'winRate' ? 'metric-highlight' : '', formatPercent(hero.winRate)),
-      element('td', heroSort === 'top3Rate' ? 'metric-highlight' : '', formatPercent(hero.top3Rate))
+      nameCell,
+      element('td', heroSort.key === 'matchCount' ? 'metric-highlight' : '', String(hero.matchCount)),
+      element('td', heroSort.key === 'averageRank' ? 'metric-highlight' : '', format(hero.averageRank)),
+      element('td', heroSort.key === 'winRate' ? 'metric-highlight' : '', formatPercent(hero.winRate)),
+      element('td', heroSort.key === 'top3Rate' ? 'metric-highlight' : '', formatPercent(hero.top3Rate))
     );
     fragment.append(row);
-    if (expanded) {
-      const subItems = [...(autoExpand ? matchedLineups : hero.lineups)].sort((a, b) => compareHeroes(a, b, heroSort));
-      for (const lineup of subItems) {
-        const sub = element('tr', 'sub-row');
-        const nameCell = element('td');
-        const subName = element('span', 'sub-name', lineup.name);
-        subName.append(element('span', 'sub-share', formatPercent(lineup.usageRate)));
-        nameCell.append(subName);
-        sub.append(
-          element('td', '', ''),
-          nameCell,
-          element('td', heroSort === 'matchCount' ? 'metric-highlight' : '', String(lineup.matchCount)),
-          element('td', heroSort === 'averageRank' ? 'metric-highlight' : '', format(lineup.averageRank)),
-          element('td', heroSort === 'winRate' ? 'metric-highlight' : '', formatPercent(lineup.winRate)),
-          element('td', heroSort === 'top3Rate' ? 'metric-highlight' : '', formatPercent(lineup.top3Rate))
-        );
-        fragment.append(sub);
-      }
-    }
   });
   byId('hero-list').replaceChildren(fragment);
   byId('no-heroes').hidden = visibleCount > 0;
+  const currentHero = allHeroes.find(item => item.name === selectedHeroName) || null;
+  renderHeroDetail(currentHero);
 }
 
 function setActiveView(view) {
@@ -381,22 +458,36 @@ async function init() {
     byId('player-sort').addEventListener('click', event => {
       const button = event.target.closest('.sort-col');
       if (!button || !button.dataset.sort) return;
-      playerSort = button.dataset.sort;
+      toggleSort(playerSort, button.dataset.sort);
       renderPlayers();
       renderComparisonOptions();
     });
     byId('player-hero-sort').addEventListener('click', event => {
       const button = event.target.closest('.sort-col');
       if (!button || !button.dataset.sort || !index) return;
-      playerHeroSort = button.dataset.sort;
+      toggleSort(playerHeroSort, button.dataset.sort);
       const current = index.players.find(player => player.id === selectedId);
       if (current) renderPlayerHeroes(current);
     });
     byId('hero-sort').addEventListener('click', event => {
       const button = event.target.closest('.sort-col');
       if (!button || !button.dataset.sort) return;
-      heroSort = button.dataset.sort;
+      toggleSort(heroSort, button.dataset.sort);
       renderHeroes();
+    });
+    byId('hero-lineup-sort').addEventListener('click', event => {
+      const button = event.target.closest('.sort-col');
+      if (!button || !button.dataset.sort || !index) return;
+      toggleSort(heroLineupSort, button.dataset.sort);
+      const current = index.heroes.find(hero => hero.name === selectedHeroName);
+      if (current) renderHeroDetail(current);
+    });
+    byId('hero-player-sort').addEventListener('click', event => {
+      const button = event.target.closest('.sort-col');
+      if (!button || !button.dataset.sort || !index) return;
+      toggleSort(heroPlayerSort, button.dataset.sort);
+      const current = index.heroes.find(hero => hero.name === selectedHeroName);
+      if (current) renderHeroDetail(current);
     });
     byId('search').addEventListener('input', renderPlayers);
     byId('hero-search').addEventListener('input', renderHeroes);
