@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-02T16:26:51.809575+00:00",
+  "generatedAt": "2026-12-02T16:29:25.741622+00:00",
   "sheetCount": 3,
   "matchCount": 43,
   "playerCount": 11,
   "recordCount": 258,
-  "heroCount": 22,
+  "heroCount": 21,
   "heroRecordCount": 258,
   "averageMethod": "player_equal_weight",
   "overall": {
@@ -2158,7 +2158,7 @@
           "usageRate": 0.02564102564102564
         },
         {
-          "name": "小偷",
+          "name": "弈星",
           "matchCount": 1,
           "averageRank": 5.0,
           "winCount": 0,
@@ -3047,28 +3047,6 @@
       ]
     },
     {
-      "name": "弈星",
-      "matchCount": 1,
-      "averageRank": 3.0,
-      "winCount": 0,
-      "winRate": 0.0,
-      "top3Count": 1,
-      "top3Rate": 1.0,
-      "lineupMatchCount": 1,
-      "lineups": [
-        {
-          "name": "其他",
-          "usageRate": 1.0,
-          "matchCount": 1,
-          "averageRank": 3.0,
-          "winCount": 0,
-          "winRate": 0.0,
-          "top3Count": 1,
-          "top3Rate": 1.0
-        }
-      ]
-    },
-    {
       "name": "玉环",
       "matchCount": 15,
       "averageRank": 3.066666666666667,
@@ -3593,6 +3571,28 @@
       ]
     },
     {
+      "name": "弈星",
+      "matchCount": 2,
+      "averageRank": 4.0,
+      "winCount": 0,
+      "winRate": 0.0,
+      "top3Count": 1,
+      "top3Rate": 0.5,
+      "lineupMatchCount": 2,
+      "lineups": [
+        {
+          "name": "其他",
+          "usageRate": 1.0,
+          "matchCount": 2,
+          "averageRank": 4.0,
+          "winCount": 0,
+          "winRate": 0.0,
+          "top3Count": 1,
+          "top3Rate": 0.5
+        }
+      ]
+    },
+    {
       "name": "马可",
       "matchCount": 17,
       "averageRank": 4.117647058823529,
@@ -3705,28 +3705,6 @@
           "winRate": 0.0,
           "top3Count": 1,
           "top3Rate": 0.5
-        }
-      ]
-    },
-    {
-      "name": "小偷",
-      "matchCount": 1,
-      "averageRank": 5.0,
-      "winCount": 0,
-      "winRate": 0.0,
-      "top3Count": 0,
-      "top3Rate": 0.0,
-      "lineupMatchCount": 1,
-      "lineups": [
-        {
-          "name": "其他",
-          "usageRate": 1.0,
-          "matchCount": 1,
-          "averageRank": 5.0,
-          "winCount": 0,
-          "winRate": 0.0,
-          "top3Count": 0,
-          "top3Rate": 0.0
         }
       ]
     },

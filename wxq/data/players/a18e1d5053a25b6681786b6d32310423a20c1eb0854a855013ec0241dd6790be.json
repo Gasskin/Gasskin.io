@@ -178,7 +178,7 @@
       "survival": 11.0,
       "growth": 80.0,
       "operation": 18.0,
-      "hero": "小偷",
+      "hero": "弈星",
       "lineup": "其他"
     },
     {
@@ -947,7 +947,7 @@
       "usageRate": 0.02564102564102564
     },
     {
-      "name": "小偷",
+      "name": "弈星",
       "matchCount": 1,
       "averageRank": 5.0,
       "winCount": 0,
