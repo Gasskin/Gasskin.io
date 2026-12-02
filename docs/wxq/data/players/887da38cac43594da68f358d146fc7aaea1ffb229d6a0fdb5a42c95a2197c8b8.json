@@ -525,31 +525,114 @@
       "operation": 34.0,
       "hero": "马可",
       "lineup": "猪"
+    },
+    {
+      "matchId": 40,
+      "sheet": "将军杯3",
+      "matchInSheet": 9,
+      "headerRow": 57,
+      "row": 60,
+      "rank": 3.0,
+      "economy": 213.0,
+      "attack": 64.0,
+      "survival": 16.0,
+      "growth": 390.0,
+      "operation": 25.0,
+      "hero": "小明",
+      "lineup": "其他"
+    },
+    {
+      "matchId": 41,
+      "sheet": "将军杯3",
+      "matchInSheet": 10,
+      "headerRow": 64,
+      "row": 65,
+      "rank": 1.0,
+      "economy": 252.0,
+      "attack": 110.0,
+      "survival": 17.0,
+      "growth": 484.0,
+      "operation": 40.0,
+      "hero": "白哥",
+      "lineup": "三分"
+    },
+    {
+      "matchId": 42,
+      "sheet": "将军杯3",
+      "matchInSheet": 11,
+      "headerRow": 71,
+      "row": 72,
+      "rank": 1.0,
+      "economy": 252.0,
+      "attack": 94.0,
+      "survival": 15.0,
+      "growth": 445.0,
+      "operation": 34.0,
+      "hero": "白哥",
+      "lineup": "三分"
+    },
+    {
+      "matchId": 43,
+      "sheet": "将军杯3",
+      "matchInSheet": 12,
+      "headerRow": 78,
+      "row": 79,
+      "rank": 1.0,
+      "economy": 291.0,
+      "attack": 138.0,
+      "survival": 18.0,
+      "growth": 570.0,
+      "operation": 38.0,
+      "hero": "白哥",
+      "lineup": "三分"
     }
   ],
-  "matchCount": 35,
+  "matchCount": 39,
   "totals": {
-    "rank": 101.0,
-    "economy": 8846.0,
-    "attack": 2539.0,
-    "survival": 512.0,
-    "growth": 9298.0,
-    "operation": 1219.0
+    "rank": 107.0,
+    "economy": 9854.0,
+    "attack": 2945.0,
+    "survival": 578.0,
+    "growth": 11187.0,
+    "operation": 1356.0
   },
   "averages": {
-    "rank": 2.8857142857142857,
-    "economy": 252.74285714285713,
-    "attack": 72.54285714285714,
-    "survival": 14.628571428571428,
-    "growth": 265.65714285714284,
-    "operation": 34.82857142857143
+    "rank": 2.7435897435897436,
+    "economy": 252.66666666666666,
+    "attack": 75.51282051282051,
+    "survival": 14.820512820512821,
+    "growth": 286.84615384615387,
+    "operation": 34.76923076923077
   },
-  "winCount": 15,
-  "winRate": 0.42857142857142855,
-  "top3Count": 21,
-  "top3Rate": 0.6,
-  "heroMatchCount": 35,
+  "winCount": 18,
+  "winRate": 0.46153846153846156,
+  "top3Count": 25,
+  "top3Rate": 0.6410256410256411,
+  "heroMatchCount": 39,
   "heroes": [
+    {
+      "name": "白哥",
+      "matchCount": 13,
+      "averageRank": 2.0,
+      "winCount": 9,
+      "winRate": 0.6923076923076923,
+      "top3Count": 10,
+      "top3Rate": 0.7692307692307693,
+      "lineupMatchCount": 13,
+      "lineups": [
+        {
+          "name": "三分",
+          "usageRate": 1.0,
+          "matchCount": 13,
+          "averageRank": 2.0,
+          "winCount": 9,
+          "winRate": 0.6923076923076923,
+          "top3Count": 10,
+          "top3Rate": 0.7692307692307693
+        }
+      ],
+      "usageRate": 0.3333333333333333
+    },
     {
       "name": "玉环",
       "matchCount": 12,
@@ -571,30 +654,60 @@
           "top3Rate": 0.6666666666666666
         }
       ],
-      "usageRate": 0.34285714285714286
+      "usageRate": 0.3076923076923077
     },
     {
-      "name": "白哥",
-      "matchCount": 10,
-      "averageRank": 2.3,
-      "winCount": 6,
-      "winRate": 0.6,
-      "top3Count": 7,
-      "top3Rate": 0.7,
-      "lineupMatchCount": 10,
+      "name": "小明",
+      "matchCount": 5,
+      "averageRank": 2.4,
+      "winCount": 2,
+      "winRate": 0.4,
+      "top3Count": 4,
+      "top3Rate": 0.8,
+      "lineupMatchCount": 5,
       "lineups": [
         {
-          "name": "三分",
-          "usageRate": 1.0,
-          "matchCount": 10,
-          "averageRank": 2.3,
-          "winCount": 6,
-          "winRate": 0.6,
-          "top3Count": 7,
-          "top3Rate": 0.7
+          "name": "射",
+          "usageRate": 0.4,
+          "matchCount": 2,
+          "averageRank": 1.5,
+          "winCount": 1,
+          "winRate": 0.5,
+          "top3Count": 2,
+          "top3Rate": 1.0
+        },
+        {
+          "name": "山鬼",
+          "usageRate": 0.2,
+          "matchCount": 1,
+          "averageRank": 1.0,
+          "winCount": 1,
+          "winRate": 1.0,
+          "top3Count": 1,
+          "top3Rate": 1.0
+        },
+        {
+          "name": "其他",
+          "usageRate": 0.2,
+          "matchCount": 1,
+          "averageRank": 3.0,
+          "winCount": 0,
+          "winRate": 0.0,
+          "top3Count": 1,
+          "top3Rate": 1.0
+        },
+        {
+          "name": "嬴政",
+          "usageRate": 0.2,
+          "matchCount": 1,
+          "averageRank": 5.0,
+          "winCount": 0,
+          "winRate": 0.0,
+          "top3Count": 0,
+          "top3Rate": 0.0
         }
       ],
-      "usageRate": 0.2857142857142857
+      "usageRate": 0.1282051282051282
     },
     {
       "name": "嫦娥",
@@ -617,50 +730,7 @@
           "top3Rate": 0.2
         }
       ],
-      "usageRate": 0.14285714285714285
-    },
-    {
-      "name": "小明",
-      "matchCount": 4,
-      "averageRank": 2.25,
-      "winCount": 2,
-      "winRate": 0.5,
-      "top3Count": 3,
-      "top3Rate": 0.75,
-      "lineupMatchCount": 4,
-      "lineups": [
-        {
-          "name": "射",
-          "usageRate": 0.5,
-          "matchCount": 2,
-          "averageRank": 1.5,
-          "winCount": 1,
-          "winRate": 0.5,
-          "top3Count": 2,
-          "top3Rate": 1.0
-        },
-        {
-          "name": "山鬼",
-          "usageRate": 0.25,
-          "matchCount": 1,
-          "averageRank": 1.0,
-          "winCount": 1,
-          "winRate": 1.0,
-          "top3Count": 1,
-          "top3Rate": 1.0
-        },
-        {
-          "name": "嬴政",
-          "usageRate": 0.25,
-          "matchCount": 1,
-          "averageRank": 5.0,
-          "winCount": 0,
-          "winRate": 0.0,
-          "top3Count": 0,
-          "top3Rate": 0.0
-        }
-      ],
-      "usageRate": 0.11428571428571428
+      "usageRate": 0.1282051282051282
     },
     {
       "name": "姜导",
@@ -683,7 +753,7 @@
           "top3Rate": 1.0
         }
       ],
-      "usageRate": 0.02857142857142857
+      "usageRate": 0.02564102564102564
     },
     {
       "name": "香香",
@@ -706,7 +776,7 @@
           "top3Rate": 1.0
         }
       ],
-      "usageRate": 0.02857142857142857
+      "usageRate": 0.02564102564102564
     },
     {
       "name": "马可",
@@ -729,7 +799,7 @@
           "top3Rate": 0.0
         }
       ],
-      "usageRate": 0.02857142857142857
+      "usageRate": 0.02564102564102564
     },
     {
       "name": "孙膑",
@@ -752,7 +822,7 @@
           "top3Rate": 0.0
         }
       ],
-      "usageRate": 0.02857142857142857
+      "usageRate": 0.02564102564102564
     }
   ]
 }

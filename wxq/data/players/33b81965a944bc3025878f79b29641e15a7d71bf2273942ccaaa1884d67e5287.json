@@ -30,50 +30,65 @@
       "operation": 23.0,
       "hero": "嫦娥",
       "lineup": "其他"
+    },
+    {
+      "matchId": 40,
+      "sheet": "将军杯3",
+      "matchInSheet": 9,
+      "headerRow": 57,
+      "row": 58,
+      "rank": 1.0,
+      "economy": 226.0,
+      "attack": 133.0,
+      "survival": 18.0,
+      "growth": 251.0,
+      "operation": 14.0,
+      "hero": "嫦娥",
+      "lineup": "其他"
     }
   ],
-  "matchCount": 2,
+  "matchCount": 3,
   "totals": {
-    "rank": 9.0,
-    "economy": 399.0,
-    "attack": 74.0,
-    "survival": 30.0,
-    "growth": 461.0,
-    "operation": 41.0
+    "rank": 10.0,
+    "economy": 625.0,
+    "attack": 207.0,
+    "survival": 48.0,
+    "growth": 712.0,
+    "operation": 55.0
   },
   "averages": {
-    "rank": 4.5,
-    "economy": 199.5,
-    "attack": 37.0,
-    "survival": 15.0,
-    "growth": 230.5,
-    "operation": 20.5
+    "rank": 3.3333333333333335,
+    "economy": 208.33333333333334,
+    "attack": 69.0,
+    "survival": 16.0,
+    "growth": 237.33333333333334,
+    "operation": 18.333333333333332
   },
-  "winCount": 0,
-  "winRate": 0.0,
-  "top3Count": 0,
-  "top3Rate": 0.0,
-  "heroMatchCount": 2,
+  "winCount": 1,
+  "winRate": 0.3333333333333333,
+  "top3Count": 1,
+  "top3Rate": 0.3333333333333333,
+  "heroMatchCount": 3,
   "heroes": [
     {
       "name": "嫦娥",
-      "matchCount": 2,
-      "averageRank": 4.5,
-      "winCount": 0,
-      "winRate": 0.0,
-      "top3Count": 0,
-      "top3Rate": 0.0,
-      "lineupMatchCount": 2,
+      "matchCount": 3,
+      "averageRank": 3.3333333333333335,
+      "winCount": 1,
+      "winRate": 0.3333333333333333,
+      "top3Count": 1,
+      "top3Rate": 0.3333333333333333,
+      "lineupMatchCount": 3,
       "lineups": [
         {
           "name": "其他",
           "usageRate": 1.0,
-          "matchCount": 2,
-          "averageRank": 4.5,
-          "winCount": 0,
-          "winRate": 0.0,
-          "top3Count": 0,
-          "top3Rate": 0.0
+          "matchCount": 3,
+          "averageRank": 3.3333333333333335,
+          "winCount": 1,
+          "winRate": 0.3333333333333333,
+          "top3Count": 1,
+          "top3Rate": 0.3333333333333333
         }
       ],
       "usageRate": 1.0
