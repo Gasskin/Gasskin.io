@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>图片拼接</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- 左侧控制与图片列表栏 -->
+    <aside class="sidebar">
+      <header class="sidebar-header">
+        <h1>图片拼接</h1>
+        <p class="subtitle">多图按行列拼接为无损 PNG 大图</p>
+      </header>
+
+      <div class="sidebar-scroll">
+        <!-- 上传区域 -->
+        <section class="panel">
+          <div class="panel-title-row">
+            <h2>上传图片</h2>
+            <span class="badge" id="imageCountBadge">0 张</span>
+          </div>
+          <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="点击或拖拽上传图片">
+            <input type="file" id="fileInput" accept="image/*" multiple hidden />
+            <div class="dropzone-icon">🖼️</div>
+            <div class="dropzone-text">点击选择 / 拖拽图片到此处</div>
+            <div class="dropzone-hint">支持继续追加 · 支持 Ctrl+V 粘贴图片</div>
+          </div>
+
+          <!-- 图片列表工具栏 -->
+          <div class="list-toolbar" id="listToolbar" hidden>
+            <button type="button" class="btn btn-ghost btn-sm" id="sortNameBtn" title="按文件名自然排序">按名称排序</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="reverseOrderBtn" title="反转当前顺序">倒序</button>
+            <button type="button" class="btn btn-danger-ghost btn-sm" id="clearAllBtn" title="清空所有图片">清空</button>
+          </div>
+
+          <!-- 可拖拽排序的缩略图列表 -->
+          <ul class="image-list" id="imageList" aria-label="已上传图片列表"></ul>
+        </section>
+
+        <!-- 布局与间距设置 -->
+        <section class="panel">
+          <h2>拼接设置</h2>
+
+          <div class="form-grid-2">
+            <label class="field">
+              <span class="field-label">行数</span>
+              <input type="number" id="rowsInput" min="1" max="100" step="1" value="1" />
+            </label>
+            <label class="field">
+              <span class="field-label">列数</span>
+              <input type="number" id="colsInput" min="1" max="100" step="1" value="1" />
+            </label>
+          </div>
+
+          <div class="field-row-between" style="margin-top: 12px;">
+            <label class="field flex-1">
+              <span class="field-label">图片间距 (px)</span>
+              <input type="number" id="gapInput" min="0" max="2000" step="1" value="0" />
+            </label>
+          </div>
+
+          <label class="checkbox-field">
+            <input type="checkbox" id="outerMarginInput" />
+            <span>间距同时添加到外边缘</span>
+          </label>
+
+          <div class="divider"></div>
+
+          <div class="color-group">
+            <div class="color-field">
+              <span class="field-label">间距颜色</span>
+              <div class="color-control">
+                <input type="color" id="gapColorPicker" value="#ffffff" aria-label="选择间距颜色" />
+                <input type="text" id="gapColorHex" value="#ffffff" maxlength="7" spellcheck="false" aria-label="间距颜色十六进制值" />
+              </div>
+            </div>
+
+            <div class="color-field">
+              <span class="field-label">补充像素颜色</span>
+              <div class="color-control">
+                <input type="color" id="padColorPicker" value="#ffffff" aria-label="选择补充像素颜色" />
+                <input type="text" id="padColorHex" value="#ffffff" maxlength="7" spellcheck="false" aria-label="补充像素颜色十六进制值" />
+              </div>
+            </div>
+          </div>
+          <p class="field-note">尺寸不足基准的图片将居中放置并向四周补充像素；空格子同样以补充像素颜色填充。</p>
+        </section>
+      </div>
+
+      <!-- 底部导出操作 -->
+      <footer class="sidebar-footer">
+        <button type="button" class="btn btn-primary" id="downloadBtn" disabled>下载 PNG 大图</button>
+        <button type="button" class="btn btn-secondary" id="copyBtn" disabled>复制到剪贴板</button>
+      </footer>
+    </aside>
+
+    <!-- 右侧预览与信息区 -->
+    <main class="stage">
+      <div class="stage-topbar">
+        <div class="metrics" id="metrics">
+          <div class="metric-item">
+            <span class="metric-label">输出尺寸</span>
+            <span class="metric-value" id="metricOutput">—</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">单格基准</span>
+            <span class="metric-value" id="metricCell">—</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">网格槽位</span>
+            <span class="metric-value" id="metricSlots">—</span>
+          </div>
+        </div>
+
+        <div class="zoom-controls">
+          <button type="button" class="btn btn-ghost btn-sm" id="zoomOutBtn" title="缩小">−</button>
+          <span class="zoom-label" id="zoomLabel">适应</span>
+          <button type="button" class="btn btn-ghost btn-sm" id="zoomInBtn" title="放大">+</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="zoomFitBtn" title="适应窗口">适应</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="zoom100Btn" title="100% 原始像素">1:1</button>
+        </div>
+      </div>
+
+      <!-- 警告提示条（超出槽位或画布过大） -->
+      <div class="warning-bar" id="warningBar" hidden></div>
+
+      <!-- 画布预览视口 -->
+      <div class="viewport" id="viewport">
+        <div class="empty-state" id="emptyState">
+          <div class="empty-icon">🧩</div>
+          <h2>等待上传图片</h2>
+          <p>在左侧上传、拖拽或直接按 <kbd>Ctrl+V</kbd> 粘贴图片开始拼接</p>
+        </div>
+        <div class="canvas-stage" id="canvasStage" hidden>
+          <canvas id="previewCanvas"></canvas>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -7,6 +7,13 @@
     "path": "canvas/index.html"
   },
   {
+    "id": "stitch",
+    "title": "图片拼接",
+    "icon": "🧩",
+    "description": "将多张图片按自定义行列拼接为一张大图",
+    "path": "stitch/index.html"
+  },
+  {
     "id": "wxq",
     "title": "万象棋",
     "icon": "♟️",
