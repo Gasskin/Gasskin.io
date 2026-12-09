@@ -4,21 +4,35 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>提示词指南</title>
-  <link rel="stylesheet" href="prompt-guide.css?v=20261030-images-1" />
+  <link rel="stylesheet" href="prompt-guide.css?v=20261210-1" />
 </head>
 <body>
-  <main>
-    <header class="guide-heading">
-      <p class="eyebrow">PROMPT LIBRARY</p>
-      <h1>提示词指南</h1>
-      <p>复制提示词，或一键创建文本和关联图片节点。使用时按需替换【占位内容】。</p>
-      <p class="config-hint">本地配置：canvas/prompt-guide.json · 每组包含 title（标题）、content（内容），可选 images（图片文件名数组）。图片放在 canvas/img/，例如 "images": ["正面.png", "背面.png"]。</p>
-    </header>
-    <p id="loadStatus" role="status">正在读取提示词…</p>
-    <button id="retryButton" type="button">刷新提示词</button>
-    <div id="promptList" class="prompt-list"></div>
-    <p id="copyStatus" class="copy-status" role="status" aria-live="polite"></p>
-  </main>
-  <script src="prompt-guide.js?v=20261030-images-1"></script>
+  <div class="guide-layout">
+    <aside class="guide-sidebar" aria-label="提示词快速跳转">
+      <div class="sidebar-header">
+        <p class="eyebrow">QUICK JUMP</p>
+        <div class="sidebar-title-row">
+          <h2>快速跳转</h2>
+          <span id="promptCount" class="sidebar-count">0</span>
+        </div>
+      </div>
+      <nav id="promptNav" class="prompt-nav" aria-label="提示词标题列表"></nav>
+    </aside>
+    <main class="guide-main">
+      <header class="guide-heading">
+        <p class="eyebrow">PROMPT LIBRARY</p>
+        <h1>提示词指南</h1>
+        <p>复制提示词，或一键创建文本和关联图片节点。使用时按需替换【占位内容】。</p>
+        <p class="config-hint">本地配置：canvas/prompt-guide.json · 每组包含 title（标题）、content（内容），可选 images（图片文件名数组）。图片放在 canvas/img/，例如 "images": ["正面.png", "背面.png"]。</p>
+      </header>
+      <div class="guide-toolbar">
+        <p id="loadStatus" role="status">正在读取提示词…</p>
+        <button id="retryButton" type="button">刷新提示词</button>
+      </div>
+      <div id="promptList" class="prompt-list"></div>
+      <p id="copyStatus" class="copy-status" role="status" aria-live="polite"></p>
+    </main>
+  </div>
+  <script src="prompt-guide.js?v=20261210-1"></script>
 </body>
 </html>

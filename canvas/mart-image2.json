@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "baseUrl": "https://api.apimart.ai",
+  "uploadMode": "upload",
+  "defaultModelId": "gpt-image-2.6-sunburst",
+  "defaults": {
+    "resolution": "2k",
+    "aspectRatio": "3:4",
+    "quality": "high",
+    "complexity": "default",
+    "outputFormat": "png"
+  }
+}

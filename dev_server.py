@@ -27,6 +27,13 @@ HOST = "127.0.0.1"
 PORT = 8765
 CANVAS_CONFIG_PATH = "/api/canvas-config/kie-image2.json"
 KIE_CONFIG_FILE = ROOT / "canvas" / "kie-image2.json"
+MART_CONFIG_PATH = "/api/canvas-config/mart-image2.json"
+MART_CONFIG_FILE = ROOT / "canvas" / "mart-image2.json"
+MART_EXT_RATIOS = (
+    "auto", "1:1", "3:2", "2:3", "4:3", "3:4",
+    "5:4", "4:5", "16:9", "9:16", "21:9",
+)
+MART_STANDARD_RATIOS = MART_EXT_RATIOS + ("2:1", "1:2", "3:1", "1:3", "9:21")
 
 
 def validate_kie_config(config):
@@ -73,6 +80,43 @@ def validate_kie_config(config):
     return config
 
 
+def validate_mart_config(config):
+    # Only non-secret settings are accepted; never serialize the caller's arbitrary object.
+    fields = {"version", "baseUrl", "uploadMode", "defaultModelId", "defaults"}
+    if not isinstance(config, dict) or set(config) != fields or config["version"] != 1:
+        raise ValueError("Invalid configuration fields")
+    value = config["baseUrl"]
+    if not isinstance(value, str):
+        raise ValueError("Invalid URL")
+    url = urllib.parse.urlsplit(value)
+    if url.scheme not in ("http", "https") or not url.netloc or url.username or url.password or url.query or url.fragment:
+        raise ValueError("Invalid URL")
+    if config["uploadMode"] not in ("upload", "data-url"):
+        raise ValueError("Invalid uploadMode")
+    model_id = config["defaultModelId"]
+    if model_id not in (
+        "gpt-image-2.6-sunburst",
+        "gpt-image-2.6-ext:sunburst",
+    ):
+        raise ValueError("Invalid defaultModelId")
+    defaults = config["defaults"]
+    default_fields = {"resolution", "aspectRatio", "quality", "complexity", "outputFormat"}
+    if not isinstance(defaults, dict) or set(defaults) != default_fields:
+        raise ValueError("Invalid defaults")
+    if defaults["resolution"] not in ("1k", "2k", "4k"):
+        raise ValueError("Invalid default resolution")
+    allowed_ratios = MART_EXT_RATIOS if model_id.startswith("gpt-image-2.6-ext:") else MART_STANDARD_RATIOS
+    if defaults["aspectRatio"] not in allowed_ratios:
+        raise ValueError("Invalid default aspectRatio")
+    if defaults["quality"] not in ("auto", "low", "medium", "high", "xhigh", "max"):
+        raise ValueError("Invalid default quality")
+    if defaults["complexity"] not in ("default", "low", "medium", "high"):
+        raise ValueError("Invalid default complexity")
+    if defaults["outputFormat"] not in ("png", "jpeg", "webp"):
+        raise ValueError("Invalid default outputFormat")
+    return config
+
+
 def write_json_atomic(target, config):
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=target.parent, delete=False) as output:
         temporary = output.name
@@ -105,8 +149,13 @@ class DevHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?", 1)[0]
-        if path in ("/canvas/kie-image2.json", "/canvas/prompt-guide.json"):
-            config_file = KIE_CONFIG_FILE if path.endswith("/kie-image2.json") else ROOT / "canvas" / "prompt-guide.json"
+        if path in ("/canvas/kie-image2.json", "/canvas/mart-image2.json", "/canvas/prompt-guide.json"):
+            config_files = {
+                "/canvas/kie-image2.json": KIE_CONFIG_FILE,
+                "/canvas/mart-image2.json": MART_CONFIG_FILE,
+                "/canvas/prompt-guide.json": ROOT / "canvas" / "prompt-guide.json",
+            }
+            config_file = config_files[path]
             try:
                 body = config_file.read_bytes()
             except OSError:
@@ -146,9 +195,15 @@ class DevHandler(SimpleHTTPRequestHandler):
         self.send_error(404, "Not Found")
 
     def do_PUT(self):
-        if self.path != CANVAS_CONFIG_PATH:
+        targets = {
+            CANVAS_CONFIG_PATH: (validate_kie_config, KIE_CONFIG_FILE, DOCS / "canvas" / "kie-image2.json"),
+            MART_CONFIG_PATH: (validate_mart_config, MART_CONFIG_FILE, DOCS / "canvas" / "mart-image2.json"),
+        }
+        target = targets.get(self.path)
+        if not target:
             self.send_error(404, "Not Found")
             return
+        validator, root_file, docs_file = target
         port = self.server.server_address[1]
         host = self.headers.get("Host", "")
         if host not in (f"127.0.0.1:{port}", f"localhost:{port}") or self.headers.get("Origin") != f"http://{host}":
@@ -161,13 +216,13 @@ class DevHandler(SimpleHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "0"))
             if not 0 < length <= 65536:
                 raise ValueError("Invalid content length")
-            config = validate_kie_config(json.loads(self.rfile.read(length)))
+            config = validator(json.loads(self.rfile.read(length)))
         except (ValueError, TypeError, KeyError):
-            self.send_error(400, "Invalid non-secret KIE configuration")
+            self.send_error(400, "Invalid non-secret configuration")
             return
         try:
-            write_json_atomic(KIE_CONFIG_FILE, config)
-            write_json_atomic(DOCS / "canvas" / "kie-image2.json", config)
+            write_json_atomic(root_file, config)
+            write_json_atomic(docs_file, config)
         except OSError:
             self.send_error(500, "Could not save configuration file")
             return
@@ -184,6 +239,7 @@ class DevHandler(SimpleHTTPRequestHandler):
                 "<script>"
                 "window.__SEEDANCE_API_BASE__=location.origin+\"/api/v3\";"
                 "window.__CANVAS_CONFIG_SAVE_URL__=\"/api/canvas-config/kie-image2.json\";"
+                "window.__CANVAS_MART_CONFIG_SAVE_URL__=\"/api/canvas-config/mart-image2.json\";"
                 "</script>\n"
             )
             if "</head>" in raw:

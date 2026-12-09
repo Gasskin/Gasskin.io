@@ -20,6 +20,46 @@ const KIE_RATIOS = Object.freeze([
 ]);
 const KIE_RESOLUTIONS = Object.freeze(["1K", "2K", "4K"]);
 const KIE_QUALITIES = Object.freeze(["low", "medium", "high", "xhigh", "max", "auto"]);
+const MART_TOKEN_STORAGE_KEY = "canvas:mart-api-key:v1";
+const MART_CONFIG_FILE = "mart-image2.json";
+const MART_GENERATIONS_PATH = "v1/images/generations";
+const MART_TASKS_PATH = "v1/tasks";
+const MART_UPLOAD_PATH = "v1/uploads/images?retention_days=3";
+const MART_POLL_INTERVAL_MS = 3000;
+const MART_POLL_TIMEOUT_MS = 22 * 60 * 1000;
+const MART_EXT_RATIOS = Object.freeze([
+  "auto", "1:1", "3:2", "2:3", "4:3", "3:4",
+  "5:4", "4:5", "16:9", "9:16", "21:9",
+]);
+const MART_STANDARD_RATIOS = Object.freeze([
+  ...MART_EXT_RATIOS, "2:1", "1:2", "3:1", "1:3", "9:21",
+]);
+const MART_RESOLUTIONS = Object.freeze(["1k", "2k", "4k"]);
+const MART_QUALITIES = Object.freeze(["auto", "low", "medium", "high", "xhigh", "max"]);
+const MART_COMPLEXITIES = Object.freeze([
+  { id: "default", label: "默认" },
+  { id: "low", label: "low" },
+  { id: "medium", label: "medium" },
+  { id: "high", label: "high" },
+]);
+const MART_OUTPUT_FORMATS = Object.freeze(["png", "jpeg", "webp"]);
+const MART_MODELS = Object.freeze([
+  { id: "gpt-image-2.6-sunburst", label: "标准版 · Sunburst（按 Token）", model: "gpt-image-2.6-sunburst", version: null, isExt: false },
+  { id: "gpt-image-2.6-ext:sunburst", label: "Ext · Sunburst（按张）", model: "gpt-image-2.6-ext", version: "sunburst", isExt: true },
+]);
+const DEFAULT_MART_CONFIG = Object.freeze({
+  version: 1,
+  baseUrl: "https://api.apimart.ai",
+  uploadMode: "upload",
+  defaultModelId: "gpt-image-2.6-sunburst",
+  defaults: {
+    resolution: "2k",
+    aspectRatio: "3:4",
+    quality: "high",
+    complexity: "default",
+    outputFormat: "png",
+  },
+});
 
 const viewport = document.getElementById("canvasViewport");
 const panLayer = document.getElementById("canvasPanLayer");
@@ -35,6 +75,7 @@ const deleteConnectionButton = document.getElementById("deleteConnectionButton")
 const createImageNodeButton = document.getElementById("createImageNodeButton");
 const createTextNodeButton = document.getElementById("createTextNodeButton");
 const createKieNodeButton = document.getElementById("createKieNodeButton");
+const createMartNodeButton = document.getElementById("createMartNodeButton");
 const fitButton = document.getElementById("fitButton");
 const promptGuideButton = document.getElementById("promptGuideButton");
 const promptGuideDialog = document.getElementById("promptGuideDialog");
@@ -49,6 +90,12 @@ const previewImage = document.getElementById("previewImage");
 const previewCaption = document.getElementById("previewCaption");
 const previewCloseButton = document.getElementById("previewCloseButton");
 const settingsDialog = document.getElementById("settingsDialog");
+const settingsNav = document.getElementById("settingsNav");
+const settingsPanels = document.getElementById("settingsPanels");
+const settingsTabKie = document.getElementById("settingsTabKie");
+const kieNavStatus = document.getElementById("kieNavStatus");
+const settingsTabMart = document.getElementById("settingsTabMart");
+const martNavStatus = document.getElementById("martNavStatus");
 const settingsCloseButton = document.getElementById("settingsCloseButton");
 const settingsCancelButton = document.getElementById("settingsCancelButton");
 const settingsSaveButton = document.getElementById("settingsSaveButton");
@@ -64,7 +111,20 @@ const kieDefaultResolution = document.getElementById("kieDefaultResolution");
 const kieDefaultRatio = document.getElementById("kieDefaultRatio");
 const kieDefaultQuality = document.getElementById("kieDefaultQuality");
 const kieConfigNotice = document.getElementById("kieConfigNotice");
+const martBaseUrl = document.getElementById("martBaseUrl");
+const martApiKey = document.getElementById("martApiKey");
+const martApiKeyClear = document.getElementById("martApiKeyClear");
+const martUploadMode = document.getElementById("martUploadMode");
+const martDefaultModel = document.getElementById("martDefaultModel");
+const martDefaultResolution = document.getElementById("martDefaultResolution");
+const martDefaultRatio = document.getElementById("martDefaultRatio");
+const martDefaultQuality = document.getElementById("martDefaultQuality");
+const martDefaultComplexity = document.getElementById("martDefaultComplexity");
+const martOutputFormat = document.getElementById("martOutputFormat");
+const martConfigNotice = document.getElementById("martConfigNotice");
+const martSettingsMessage = document.getElementById("martSettingsMessage");
 const generationDetailsDialog = document.getElementById("generationDetailsDialog");
+const generationDetailsProvider = document.getElementById("generationDetailsProvider");
 const generationDetailsTitle = document.getElementById("generationDetailsTitle");
 const generationDetailsClose = document.getElementById("generationDetailsClose");
 const generationDetailsSummary = document.getElementById("generationDetailsSummary");
@@ -88,6 +148,9 @@ let contextCanvasPoint = { x: 0, y: 0 };
 let dragDepth = 0;
 let kieSettings = null;
 let kieConfigNoticeText = "";
+let martSettings = null;
+let martConfigNoticeText = "";
+let activeSettingsSection = "kie";
 const supportsCssZoom = typeof CSS !== "undefined" && CSS.supports("zoom", "2");
 
 function clamp(value, minimum, maximum) {
@@ -103,8 +166,25 @@ function joinApiUrl(baseUrl, path) {
 }
 
 function updateSettingsButtonState() {
-  settingsButton.classList.toggle("configured", Boolean(kieSettings.apiKey));
-  settingsButton.title = kieSettings.apiKey ? "KIE 设置（已配置）" : "KIE 设置（尚未配置 API Key）";
+  const kieConfigured = Boolean(kieSettings?.apiKey);
+  const martConfigured = Boolean(martSettings?.apiKey);
+  const configured = kieConfigured || martConfigured;
+  settingsButton.classList.toggle("configured", configured);
+  const configuredLabels = [
+    kieConfigured ? "KIE" : "",
+    martConfigured ? "Mart" : "",
+  ].filter(Boolean);
+  settingsButton.title = configuredLabels.length
+    ? `节点设置（已配置：${configuredLabels.join("、")}）`
+    : "节点设置（尚未配置 API Key）";
+  settingsTabKie?.classList.toggle("configured", kieConfigured);
+  if (kieNavStatus) {
+    kieNavStatus.textContent = kieConfigured ? "已配置 API Key" : "尚未配置 API Key";
+  }
+  settingsTabMart?.classList.toggle("configured", martConfigured);
+  if (martNavStatus) {
+    martNavStatus.textContent = martConfigured ? "已配置 API Key" : "尚未配置 API Key";
+  }
 }
 
 async function loadKieSettings() {
@@ -128,15 +208,45 @@ async function loadKieSettings() {
   updateSettingsButtonState();
 }
 
+function validateHttpUrl(value, label) {
+  let url;
+  try { url = new URL(value); } catch { throw new Error(`${label} 必须是完整的 HTTP(S) 地址。`); }
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+    throw new Error(`${label} 不得包含账号、密码、查询参数或锚点。`);
+  }
+  return cleanBaseUrl(value);
+}
+
+function downloadConfigFile(filename, config) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(config, null, 2) + "\n"], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function saveConfigJson(saveUrl, filename, config) {
+  if (!saveUrl) {
+    downloadConfigFile(filename, config);
+    return;
+  }
+  const endpoint = new URL(saveUrl, location.href);
+  if (endpoint.origin !== location.origin) throw new Error("配置保存地址必须与页面同源。");
+  const response = await fetch(endpoint, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(config),
+  });
+  if (!response.ok) throw new Error(`JSON 写入失败（${response.status}）。`);
+}
+
 function parseKieConfig(settings) {
   if (settings?.version !== 1) throw new Error("不支持的 KIE 配置版本。请选择 version 为 1 的 JSON。");
-  for (const field of ["baseUrl", "uploadBaseUrl"]) {
-    let url;
-    try { url = new URL(settings[field]); } catch { throw new Error(`${field} 必须是完整的 HTTP(S) 地址。`); }
-    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
-      throw new Error(`${field} 不得包含账号、密码、查询参数或锚点。`);
-    }
-  }
+  const baseUrl = validateHttpUrl(settings.baseUrl, "baseUrl");
+  const uploadBaseUrl = validateHttpUrl(settings.uploadBaseUrl, "uploadBaseUrl");
   const ids = new Set();
   const modelGroups = (Array.isArray(settings?.modelGroups) ? settings.modelGroups : [])
     .filter((group) => group && typeof group === "object")
@@ -168,23 +278,99 @@ function parseKieConfig(settings) {
   if (defaultsError) throw new Error(`默认参数：${defaultsError}`);
   return {
     version: 1,
-    baseUrl: cleanBaseUrl(settings.baseUrl),
-    uploadBaseUrl: cleanBaseUrl(settings.uploadBaseUrl),
+    baseUrl,
+    uploadBaseUrl,
     modelGroups,
     defaultModelGroupId: defaultGroup.id,
     defaults: { resolution, aspectRatio, quality },
   };
 }
 
-function downloadKieConfig(config) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(config, null, 2) + "\n"], { type: "application/json" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = KIE_CONFIG_FILE;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+function getMartModelSpec(modelId) {
+  return MART_MODELS.find((item) => item.id === modelId) || MART_MODELS[0];
+}
+
+function getMartAllowedRatios(modelId) {
+  return getMartModelSpec(modelId).isExt ? MART_EXT_RATIOS : MART_STANDARD_RATIOS;
+}
+
+function populateMartModelSelect(select) {
+  select.replaceChildren(...MART_MODELS.map((item) => new Option(item.label, item.id)));
+}
+
+function populateMartRatioSelect(select, modelId) {
+  const allowed = new Set(getMartAllowedRatios(modelId));
+  const previous = select.value;
+  select.replaceChildren(...MART_STANDARD_RATIOS.map((ratio) => {
+    const supported = allowed.has(ratio);
+    const option = new Option(supported ? ratio : `${ratio}（仅标准版）`, ratio);
+    option.disabled = !supported;
+    return option;
+  }));
+  if (previous && allowed.has(previous)) select.value = previous;
+  else select.value = "auto";
+}
+
+function syncMartNodeModelConstraints(node) {
+  const spec = getMartModelSpec(node.model.value);
+  populateMartRatioSelect(node.aspectRatio, spec.id);
+  node.model.title = spec.isExt
+    ? `model: ${spec.model}, version: ${spec.version}（按张计费，支持 10 种比例与 auto）`
+    : `model: ${spec.model}（按 Token 计费，支持 15 种比例与 auto）`;
+}
+
+function parseMartConfig(settings) {
+  if (settings?.version !== 1) throw new Error("不支持的 Mart 配置版本。请选择 version 为 1 的 JSON。");
+  const baseUrl = validateHttpUrl(settings.baseUrl, "baseUrl");
+  const uploadMode = settings.uploadMode === "data-url" ? "data-url" : settings.uploadMode === "upload" ? "upload" : "";
+  if (!uploadMode) throw new Error("本地图片传入方式无效。");
+  const modelSpec = MART_MODELS.find((item) => item.id === settings.defaultModelId);
+  if (!modelSpec) throw new Error("默认模型版本无效。");
+  const resolution = settings.defaults?.resolution;
+  const aspectRatio = settings.defaults?.aspectRatio;
+  const quality = settings.defaults?.quality ?? "high";
+  const complexity = settings.defaults?.complexity ?? "default";
+  const outputFormat = settings.defaults?.outputFormat ?? "png";
+  if (!MART_RESOLUTIONS.includes(resolution)) throw new Error("默认分辨率无效。");
+  if (!getMartAllowedRatios(modelSpec.id).includes(aspectRatio)) {
+    throw new Error(`${modelSpec.label} 不支持默认比例 ${aspectRatio}。`);
+  }
+  if (!MART_QUALITIES.includes(quality)) throw new Error("默认质量无效。");
+  if (!MART_COMPLEXITIES.some((item) => item.id === complexity)) throw new Error("默认规划强度无效。");
+  if (!MART_OUTPUT_FORMATS.includes(outputFormat)) throw new Error("默认输出格式无效。");
+  return {
+    version: 1,
+    baseUrl,
+    uploadMode,
+    defaultModelId: modelSpec.id,
+    defaults: { resolution, aspectRatio, quality, complexity, outputFormat },
+  };
+}
+
+async function loadMartSettings() {
+  let config;
+  try {
+    const response = await fetch(MART_CONFIG_FILE, { cache: "no-store" });
+    if (response.status === 404) {
+      config = parseMartConfig(DEFAULT_MART_CONFIG);
+      martConfigNoticeText = `未找到 ${MART_CONFIG_FILE}，当前使用默认配置；点击保存可生成配置文件。`;
+    } else {
+      if (!response.ok) throw new Error(`无法读取 ${MART_CONFIG_FILE}（${response.status}）。`);
+      config = parseMartConfig(await response.json());
+    }
+  } catch (error) {
+    if (error instanceof SyntaxError) throw error;
+    config = parseMartConfig(DEFAULT_MART_CONFIG);
+    martConfigNoticeText = `读取 ${MART_CONFIG_FILE} 失败（${error.message}），当前使用默认配置。`;
+  }
+  let apiKey = "";
+  try {
+    apiKey = String(window.localStorage.getItem(MART_TOKEN_STORAGE_KEY) || "").trim();
+  } catch {
+    // Ignore unavailable browser storage.
+  }
+  martSettings = { ...config, apiKey };
+  updateSettingsButtonState();
 }
 
 function getKieModelGroup(node) {
@@ -411,6 +597,14 @@ function isKieNode(node) {
   return node?.type === "kie";
 }
 
+function isMartNode(node) {
+  return node?.type === "mart";
+}
+
+function isGenerationNode(node) {
+  return isKieNode(node) || isMartNode(node);
+}
+
 function getConnectedImageNodes(targetNode) {
   const seen = new Set();
   return Array.from(connections.values())
@@ -463,12 +657,13 @@ function setKieStatus(node, message, state = "") {
   node.status.className = `kie-status${state ? ` ${state}` : ""}`;
 }
 
-function refreshKieInput(node) {
-  if (!isKieNode(node)) return;
+function refreshGeneratorInput(node) {
+  if (!isGenerationNode(node)) return;
   const imageSources = getConnectedImageNodes(node);
   const textSources = getConnectedTextNodes(node);
   syncKiePromptFromTextNodes(node, textSources);
-  refreshKieModelOptions(node, imageSources.length > 0);
+  if (isKieNode(node)) refreshKieModelOptions(node, imageSources.length > 0);
+  else syncMartNodeModelConstraints(node);
   node.inputPreview.replaceChildren();
 
   if (imageSources.length) {
@@ -491,7 +686,7 @@ function refreshKieInput(node) {
       removeButton.type = "button";
       removeButton.className = "kie-input-remove";
       removeButton.textContent = "×";
-      removeButton.title = "断开这张图片与当前 KIE 节点的连线";
+      removeButton.title = "断开这张图片与当前生成节点的连线";
       removeButton.setAttribute("aria-label", `断开输入图片 ${source.name}`);
       previewButton.appendChild(image);
       thumbnail.append(previewButton, number, removeButton);
@@ -535,7 +730,7 @@ function refreshKieInput(node) {
           // Keep the existing connections; their Map order drives preview, generation and cloning.
           inputs.forEach((connection) => connections.delete(connection.id));
           inputs.forEach((connection) => connections.set(connection.id, connection));
-          refreshKieInput(node);
+          refreshGeneratorInput(node);
         };
         window.addEventListener("pointermove", onMove);
         window.addEventListener("pointerup", onEnd);
@@ -565,17 +760,18 @@ function refreshKieInput(node) {
   if (!node.generateButton.disabled) {
     const mode = imageSources.length ? `图生图 · ${imageSources.length} 张图片` : "文生图";
     const textInfo = textSources.length ? ` · ${textSources.length} 个文本节点` : "";
+    const usesDataUrl = isMartNode(node) && martSettings?.uploadMode === "data-url";
     const hasLocalImage = imageSources.some((source) => !/^https?:\/\//i.test(source.objectUrl || ""));
-    setKieStatus(
-      node,
-      `${mode}${textInfo}${hasLocalImage ? " · 本地图片将在生成前自动上传" : ""}`,
-    );
+    const localNote = hasLocalImage
+      ? (usesDataUrl ? " · 本地图片将转为 Data URL 发送" : " · 本地图片将在生成前自动上传")
+      : "";
+    setKieStatus(node, `${mode}${textInfo}${localNote}`);
   }
 }
 
 function refreshNodeInput(nodeId) {
   const node = nodes.get(nodeId);
-  if (isKieNode(node)) refreshKieInput(node);
+  if (isGenerationNode(node)) refreshGeneratorInput(node);
   else if (node?.type === "text") refreshConsumers(nodeId);
 }
 
@@ -586,9 +782,9 @@ function refreshConsumers(sourceNodeId, visited = new Set()) {
     if (connection.fromNodeId !== sourceNodeId) return;
     const target = nodes.get(connection.toNodeId);
     if (target?.type === "text") refreshConsumers(target.id, visited);
-    else if (isKieNode(target) && !visited.has(target.id)) {
+    else if (isGenerationNode(target) && !visited.has(target.id)) {
       visited.add(target.id);
-      refreshKieInput(target);
+      refreshGeneratorInput(target);
     }
   });
 }
@@ -704,7 +900,7 @@ function startConnectionDrag(node, event) {
   const onUp = (upEvent) => {
     const target = findConnectionTarget(upEvent.clientX, upEvent.clientY, sourceNodeIds);
     if (target) {
-      if (sourceNodeIds.size > 1 && isKieNode(target.node)) {
+      if (sourceNodeIds.size > 1 && isGenerationNode(target.node)) {
         sourceNodeIds.forEach((sourceNodeId) => connectNodes(sourceNodeId, target.node.id));
       } else {
         connectNodes(node.id, target.node.id);
@@ -785,6 +981,7 @@ function setNodeImageSource(node, { src, name, file = null, revokeOnRemove = fal
   node.objectUrl = src;
   node.revokeObjectUrl = revokeOnRemove;
   node.kieUploadUrl = "";
+  node.martUploadUrl = "";
   node.name = name || file?.name || "未命名图片";
   node.title.textContent = node.name;
   node.body.replaceChildren();
@@ -1106,7 +1303,12 @@ function buildKieCallPreview(node) {
 }
 
 function openGenerationDetails(node, errorOnly = false, preview = false) {
-  const callDetails = preview ? buildKieCallPreview(node) : node.callDetails;
+  const callDetails = preview
+    ? (isMartNode(node) ? buildMartCallPreview(node) : buildKieCallPreview(node))
+    : node.callDetails;
+  if (generationDetailsProvider) {
+    generationDetailsProvider.textContent = isMartNode(node) ? "Mart Image2" : "KIE Image2";
+  }
   generationDetailsTitle.textContent = errorOnly ? "错误信息" : preview ? "调用预览" : "调用详情";
   generationDetailsCodeLabel.textContent = errorOnly ? "错误内容" : "cURL";
   generationDetailsSummary.hidden = preview;
@@ -1134,7 +1336,7 @@ function stopKieTimer(node) {
   node.elapsedMs = performance.now() - node.startedAt;
 }
 
-function createKieResults(node, urls) {
+function createGenerationResults(node, urls, labelPrefix) {
   urls.forEach((url, index) => {
     const column = index % 2;
     const row = Math.floor(index / 2);
@@ -1143,7 +1345,7 @@ function createKieResults(node, urls) {
       y: node.y + row * (NODE_HEIGHT + 70),
       source: {
         src: url,
-        name: `KIE 生成图片 ${index + 1}`,
+        name: `${labelPrefix} 生成图片 ${index + 1}`,
         file: null,
         revokeOnRemove: false,
       },
@@ -1152,7 +1354,7 @@ function createKieResults(node, urls) {
   });
 }
 
-async function waitForKiePoll(signal) {
+async function waitForPollInterval(signal, delayMs) {
   if (signal.aborted) throw new DOMException("Aborted", "AbortError");
   await new Promise((resolve, reject) => {
     const onAbort = () => {
@@ -1162,7 +1364,7 @@ async function waitForKiePoll(signal) {
     const timer = window.setTimeout(() => {
       signal.removeEventListener("abort", onAbort);
       resolve();
-    }, KIE_POLL_INTERVAL_MS);
+    }, delayMs);
     signal.addEventListener("abort", onAbort, { once: true });
   });
 }
@@ -1277,7 +1479,7 @@ async function pollKieTask(node, taskId, requestConfig) {
     if (state === "fail") {
       throw new Error(payload?.data?.failMsg || payload?.msg || "KIE 图片生成任务失败。");
     }
-    await waitForKiePoll(node.abortController.signal);
+    await waitForPollInterval(node.abortController.signal, KIE_POLL_INTERVAL_MS);
   }
 }
 
@@ -1314,7 +1516,7 @@ async function generateWithKie(node) {
   }
   if (!kieSettings.apiKey) {
     setKieStatus(node, "请先配置 KIE API Key。", "error");
-    openSettings();
+    openSettings("kie");
     return;
   }
 
@@ -1375,7 +1577,7 @@ async function generateWithKie(node) {
     };
     setKieStatus(node, `生成完成 · ${formatGenerationElapsed(node.elapsedMs)}`, "done");
     setKieRunActions(node, { details: true });
-    if (nodes.has(node.id)) createKieResults(node, urls);
+    if (nodes.has(node.id)) createGenerationResults(node, urls, "KIE");
   } catch (error) {
     stopKieTimer(node);
     const failureMessage = error?.name === "AbortError"
@@ -1528,7 +1730,458 @@ function createKieNode({ x, y } = {}) {
   attachNodeDrag(node);
   surface.appendChild(node.element);
   nodes.set(id, node);
-  refreshKieInput(node);
+  refreshGeneratorInput(node);
+  selectNode(id);
+  updateEmptyState();
+  return node;
+}
+
+async function fetchMartJson(url, options) {
+  const response = await fetch(url, options);
+  const text = await response.text();
+  let payload = null;
+  try { payload = text ? JSON.parse(text) : null; } catch { payload = null; }
+  const code = Number(payload?.code);
+  const apiFailed = payload?.error || (Number.isFinite(code) && code >= 400);
+  if (!response.ok || apiFailed) {
+    throw new Error(
+      payload?.error?.message
+      || payload?.message
+      || payload?.msg
+      || text
+      || `${response.status} ${response.statusText}`,
+    );
+  }
+  return payload;
+}
+
+function readBlobAsDataUrl(blob, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException("Aborted", "AbortError"));
+      return;
+    }
+    const reader = new FileReader();
+    const cleanup = () => signal?.removeEventListener("abort", onAbort);
+    const onAbort = () => {
+      reader.abort();
+      cleanup();
+      reject(new DOMException("Aborted", "AbortError"));
+    };
+    reader.onload = () => {
+      cleanup();
+      resolve(String(reader.result || ""));
+    };
+    reader.onerror = () => {
+      cleanup();
+      reject(reader.error || new Error("无法将图片转换为 Data URL。"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+    reader.readAsDataURL(blob);
+  });
+}
+
+function isDisallowedExtReferenceFormat(source, blob) {
+  const mime = String(blob?.type || "").toLowerCase();
+  const name = String(source.file?.name || source.name || "").toLowerCase();
+  return mime === "image/gif" || mime === "image/bmp" || /\.(gif|bmp)$/.test(name);
+}
+
+async function uploadMartImage(source, requestConfig, signal, { isExt, resolution }) {
+  if (/^https?:\/\//i.test(source.objectUrl || "")) {
+    if (isExt && ["2k", "4k"].includes(resolution) && isDisallowedExtReferenceFormat(source, null)) {
+      throw new Error(`Ext 版本在 ${resolution} 分辨率下不支持 GIF / BMP 参考图（${source.name}）。`);
+    }
+    return source.objectUrl;
+  }
+  if (requestConfig.uploadMode === "upload" && /^https?:\/\//i.test(source.martUploadUrl || "")) {
+    return source.martUploadUrl;
+  }
+
+  const originalObjectUrl = source.objectUrl;
+  const blob = await getImageSourceBlob(source, signal);
+  if (isExt) {
+    if (blob.size > 20 * 1024 * 1024) {
+      throw new Error(`Ext 版本参考图单张不能超过 20 MB（${source.name}）。`);
+    }
+    if (["2k", "4k"].includes(resolution) && isDisallowedExtReferenceFormat(source, blob)) {
+      throw new Error(`Ext 版本在 ${resolution} 分辨率下不支持 GIF / BMP 参考图（${source.name}）。`);
+    }
+  }
+
+  if (requestConfig.uploadMode === "data-url") {
+    return readBlobAsDataUrl(blob, signal);
+  }
+
+  const originalName = source.file?.name || source.name || "canvas-image.png";
+  const form = new FormData();
+  form.append("file", blob, originalName);
+  const payload = await fetchMartJson(
+    joinApiUrl(requestConfig.baseUrl, MART_UPLOAD_PATH),
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${requestConfig.apiKey}` },
+      body: form,
+      signal,
+    },
+  );
+  const uploadUrl = String(
+    payload?.url
+    || payload?.data?.url
+    || payload?.data?.downloadUrl
+    || payload?.data?.fileUrl
+    || "",
+  ).trim();
+  if (!/^https?:\/\//i.test(uploadUrl)) {
+    throw new Error(`APIMart 已上传 ${source.name}，但响应中没有可用的图片 URL。`);
+  }
+  if (source.objectUrl === originalObjectUrl) source.martUploadUrl = uploadUrl;
+  return uploadUrl;
+}
+
+async function prepareMartInputUrls(node, imageSources, requestConfig, modelSpec) {
+  const urls = [];
+  const uploaded = [];
+  const resolution = node.resolution.value;
+  for (let index = 0; index < imageSources.length; index += 1) {
+    const source = imageSources[index];
+    const isLocal = !/^https?:\/\//i.test(source.objectUrl || "");
+    if (isLocal) {
+      node.progressLabel = requestConfig.uploadMode === "data-url"
+        ? `正在编码图片 ${index + 1}/${imageSources.length}`
+        : `正在上传图片 ${index + 1}/${imageSources.length}`;
+    }
+    const url = await uploadMartImage(source, requestConfig, node.abortController.signal, {
+      isExt: modelSpec.isExt,
+      resolution,
+    });
+    urls.push(url);
+    if (isLocal) uploaded.push({ node: source.name, url: requestConfig.uploadMode === "data-url" ? "[Data URL]" : url });
+  }
+  return { urls, uploaded };
+}
+
+function buildMartRequest(node, imageSources, textSources, inputUrls = null, outputFormat = martSettings?.defaults?.outputFormat || "png") {
+  const spec = getMartModelSpec(node.model.value);
+  const body = {
+    model: spec.model,
+    prompt: getKiePrompt(node, textSources),
+    size: node.aspectRatio.value,
+    resolution: node.resolution.value,
+    output_format: outputFormat,
+    n: 1,
+  };
+  if (spec.isExt) body.version = spec.version;
+  if (!spec.isExt || node.quality.value !== "auto") body.quality = node.quality.value;
+  if (node.complexity.value !== "default") body.complexity = node.complexity.value;
+  if (imageSources.length) {
+    body.image_urls = inputUrls || imageSources.map((source) => (
+      /^https?:\/\//i.test(source.objectUrl || "")
+        ? source.objectUrl
+        : martSettings?.uploadMode === "data-url"
+          ? `[Data URL：${source.name}]`
+          : `[上传后生成的 URL：${source.name}]`
+    ));
+  }
+  return body;
+}
+
+function buildMartCallPreview(node) {
+  const imageSources = getConnectedImageNodes(node);
+  const textSources = getConnectedTextNodes(node);
+  return {
+    endpoint: joinApiUrl(martSettings.baseUrl, MART_GENERATIONS_PATH),
+    body: buildMartRequest(node, imageSources, textSources),
+  };
+}
+
+function validateMartRequest(node, imageSources, prompt) {
+  if (!prompt) return "请在本节点或已连接的文本节点中填写提示词。";
+  if (prompt.length > 32000) return "提示词不能超过 32,000 个字符。";
+  if (imageSources.length > 16) return "Mart Image2 图生图最多支持 16 张参考图。";
+  const spec = getMartModelSpec(node.model.value);
+  if (!MART_RESOLUTIONS.includes(node.resolution.value)) return "分辨率无效。";
+  if (!getMartAllowedRatios(spec.id).includes(node.aspectRatio.value)) {
+    return `${spec.label} 不支持比例 ${node.aspectRatio.value}。`;
+  }
+  if (!MART_QUALITIES.includes(node.quality.value)) return "质量参数无效。";
+  if (!MART_COMPLEXITIES.some((item) => item.id === node.complexity.value)) return "规划强度无效。";
+  return "";
+}
+
+function extractMartTaskId(payload) {
+  if (Array.isArray(payload?.data)) return String(payload.data[0]?.task_id || payload.data[0]?.id || "").trim();
+  return String(payload?.data?.task_id || payload?.task_id || "").trim();
+}
+
+function extractMartResultUrls(task) {
+  const images = task?.result?.images;
+  if (!Array.isArray(images)) return [];
+  return images
+    .flatMap((item) => (Array.isArray(item?.url) ? item.url : [item?.url]))
+    .map((url) => String(url || "").trim())
+    .filter(Boolean);
+}
+
+async function pollMartTask(node, taskId, requestConfig) {
+  const queryEndpoint = joinApiUrl(requestConfig.baseUrl, `${MART_TASKS_PATH}/${encodeURIComponent(taskId)}`);
+  while (true) {
+    if (performance.now() - node.startedAt > MART_POLL_TIMEOUT_MS) {
+      throw new Error("任务查询超时，请稍后通过任务 ID 查询结果。");
+    }
+    const payload = await fetchMartJson(queryEndpoint, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${requestConfig.apiKey}` },
+      signal: node.abortController.signal,
+    });
+    const task = payload?.data ?? payload;
+    const status = String(task?.status || "unknown").toLowerCase();
+    const progress = Number.isFinite(Number(task?.progress)) ? ` ${task.progress}%` : "";
+    node.progressLabel = status === "processing" ? `生成中${progress}` : `任务 ${status}${progress}`;
+    node.callDetails.task = { id: taskId, status, query_endpoint: queryEndpoint };
+
+    if (status === "completed") return { task, urls: extractMartResultUrls(task) };
+    if (status === "failed") {
+      throw new Error(task?.error?.message || payload?.error?.message || "Mart 图片生成任务失败。");
+    }
+    await waitForPollInterval(node.abortController.signal, MART_POLL_INTERVAL_MS);
+  }
+}
+
+async function generateWithMart(node) {
+  const imageSources = getConnectedImageNodes(node);
+  const textSources = getConnectedTextNodes(node);
+  const prompt = getKiePrompt(node, textSources);
+  const validationError = validateMartRequest(node, imageSources, prompt);
+  if (validationError) {
+    setKieStatus(node, validationError, "error");
+    return;
+  }
+  if (!martSettings.apiKey) {
+    setKieStatus(node, "请先配置 Mart API Key。", "error");
+    openSettings("mart");
+    return;
+  }
+
+  node.generateButton.disabled = true;
+  node.abortController?.abort();
+  node.abortController = new AbortController();
+  const requestConfig = { ...martSettings, defaults: { ...martSettings.defaults } };
+  const modelSpec = getMartModelSpec(node.model.value);
+  const endpoint = joinApiUrl(requestConfig.baseUrl, MART_GENERATIONS_PATH);
+  const previewBody = buildMartRequest(node, imageSources, textSources, null, requestConfig.defaults.outputFormat);
+
+  node.startedAt = performance.now();
+  node.elapsedMs = null;
+  node.callStatus = "提交中";
+  node.lastError = "";
+  node.progressLabel = imageSources.length ? "正在准备输入图片" : "正在提交任务";
+  node.callDetails = { endpoint, body: previewBody, uploads: [] };
+  node.hasRun = true;
+  node.detailsButton.textContent = "调用详情";
+  setKieRunActions(node, { details: true });
+  setKieStatus(node, "正在提交任务 · 0 秒");
+  node.timerId = window.setInterval(() => {
+    setKieStatus(node, `${node.progressLabel} · ${formatGenerationElapsed(performance.now() - node.startedAt)}`);
+  }, 250);
+
+  try {
+    const { urls: inputUrls, uploaded } = await prepareMartInputUrls(node, imageSources, requestConfig, modelSpec);
+    const requestBody = { ...previewBody };
+    if (imageSources.length) requestBody.image_urls = inputUrls;
+    node.callDetails.body = requestBody;
+    node.callDetails.uploads = uploaded;
+    node.progressLabel = "正在提交任务";
+    const submitPayload = await fetchMartJson(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${requestConfig.apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(requestBody),
+      signal: node.abortController.signal,
+    });
+    const taskId = extractMartTaskId(submitPayload);
+    if (!taskId) throw new Error("APIMart 创建任务接口未返回 task_id。");
+
+    node.callDetails.submit_response = submitPayload;
+    node.callStatus = "查询中";
+    node.progressLabel = "任务已提交";
+    const { task, urls } = await pollMartTask(node, taskId, requestConfig);
+    if (!urls.length) throw new Error("APIMart 任务完成，但未返回图片 URL。");
+
+    stopKieTimer(node);
+    node.callStatus = "生成成功";
+    node.callDetails.response = {
+      status: task?.status || null,
+      cost: task?.cost ?? null,
+      credits_cost: task?.credits_cost ?? null,
+      usage: task?.usage || null,
+      resultUrls: urls,
+    };
+    setKieStatus(node, `生成完成 · ${formatGenerationElapsed(node.elapsedMs)}`, "done");
+    setKieRunActions(node, { details: true });
+    if (nodes.has(node.id)) createGenerationResults(node, urls, "Mart");
+  } catch (error) {
+    stopKieTimer(node);
+    const failureMessage = error?.name === "AbortError"
+      ? "生成已停止。"
+      : error instanceof TypeError
+        ? "请求失败，请检查网络、Base URL 或 CORS 设置。"
+        : (error.message || String(error));
+    node.callStatus = "生成失败";
+    node.lastError = failureMessage;
+    node.callDetails = { ...node.callDetails, error: failureMessage };
+    setKieStatus(node, `生成失败 · ${formatGenerationElapsed(node.elapsedMs)}`, "error");
+    setKieRunActions(node, { details: true, error: true });
+  } finally {
+    node.generateButton.disabled = false;
+    node.abortController = null;
+  }
+}
+
+function cloneMartNode(node) {
+  const inputSourceIds = Array.from(connections.values())
+    .filter((connection) => connection.toNodeId === node.id)
+    .map((connection) => connection.fromNodeId);
+  const clone = createMartNode({ x: node.x + 52, y: node.y + 52 });
+  clone.localPromptValue = node.localPromptValue ?? (node.prompt.readOnly ? "" : node.prompt.value);
+  clone.prompt.value = clone.localPromptValue;
+  clone.model.value = node.model.value;
+  syncMartNodeModelConstraints(clone);
+  clone.resolution.value = node.resolution.value;
+  clone.aspectRatio.value = node.aspectRatio.value;
+  clone.quality.value = node.quality.value;
+  clone.complexity.value = node.complexity.value;
+  inputSourceIds.forEach((sourceNodeId) => connectNodes(sourceNodeId, clone.id));
+  selectNode(clone.id);
+  return clone;
+}
+
+function createMartNode({ x, y } = {}) {
+  if (!martSettings) return null;
+  nodeSequence += 1;
+  const id = `mart-${nodeSequence}`;
+  const center = canvasCenter();
+  const node = {
+    id,
+    type: "mart",
+    x: Number.isFinite(x) ? x : center.x - NODE_WIDTH / 2,
+    y: Number.isFinite(y) ? y : center.y - NODE_HEIGHT / 2,
+    width: NODE_WIDTH,
+    height: NODE_HEIGHT,
+    name: `Mart Image2 ${nodeSequence}`,
+    wasDragged: false,
+    element: document.createElement("article"),
+    title: document.createElement("span"),
+    body: document.createElement("div"),
+  };
+
+  node.element.className = "canvas-node mart-node";
+  node.element.dataset.nodeId = id;
+  node.element.style.left = `${node.x}px`;
+  node.element.style.top = `${node.y}px`;
+  node.element.style.zIndex = String(++highestLayer);
+  node.element.setAttribute("aria-label", node.name);
+
+  const header = document.createElement("header");
+  header.className = "node-header";
+  const titleWrap = document.createElement("div");
+  titleWrap.className = "node-title";
+  const typeDot = document.createElement("span");
+  typeDot.className = "node-type-dot";
+  node.title.className = "node-title-text";
+  node.title.textContent = node.name;
+  titleWrap.append(typeDot, node.title);
+
+  const cloneButton = document.createElement("button");
+  cloneButton.className = "node-tool-button";
+  cloneButton.type = "button";
+  cloneButton.textContent = "克隆";
+  cloneButton.addEventListener("pointerdown", (event) => event.stopPropagation());
+  cloneButton.addEventListener("click", (event) => {
+    event.stopPropagation();
+    cloneMartNode(node);
+  });
+  const deleteButton = document.createElement("button");
+  deleteButton.className = "node-delete";
+  deleteButton.type = "button";
+  deleteButton.textContent = "×";
+  deleteButton.addEventListener("pointerdown", (event) => event.stopPropagation());
+  deleteButton.addEventListener("click", (event) => {
+    event.stopPropagation();
+    removeNodeOrSelection(id);
+  });
+  const headerActions = document.createElement("div");
+  headerActions.className = "node-header-actions";
+  headerActions.append(cloneButton, deleteButton);
+  header.append(titleWrap, headerActions);
+
+  const resolutionOptions = MART_RESOLUTIONS.map((value) => `<option value="${value}">${value}</option>`).join("");
+  const qualityOptions = MART_QUALITIES.map((value) => `<option value="${value}">${value}</option>`).join("");
+  const complexityOptions = MART_COMPLEXITIES.map((item) => `<option value="${item.id}">${item.label}</option>`).join("");
+  node.body.className = "node-body kie-body";
+  node.body.innerHTML = `
+    <div class="kie-input-preview" aria-label="输入图片预览"></div>
+    <textarea class="kie-prompt" maxlength="32000" placeholder="输入图片生成提示词；连接图片后自动切换为图生图。" aria-label="Mart 提示词"></textarea>
+    <div class="kie-config mart-config">
+      <label class="kie-field">模型版本<select class="mart-model"></select></label>
+      <label class="kie-field">分辨率<select class="mart-resolution">${resolutionOptions}</select></label>
+      <label class="kie-field">图片比例<select class="mart-aspect"></select></label>
+      <label class="kie-field">质量<select class="mart-quality">${qualityOptions}</select></label>
+      <label class="kie-field">规划强度<select class="mart-complexity">${complexityOptions}</select></label>
+    </div>
+    <div class="kie-generate-row">
+      <div class="kie-run-summary">
+        <span class="kie-status">文生图</span>
+        <div class="kie-run-actions">
+          <button class="kie-run-action kie-details" type="button">调用预览</button>
+          <button class="kie-run-action kie-error-info hidden" type="button">错误信息</button>
+        </div>
+      </div>
+      <button class="kie-generate" type="button">生成图片</button>
+    </div>
+  `;
+
+  node.inputPreview = node.body.querySelector(".kie-input-preview");
+  node.prompt = node.body.querySelector(".kie-prompt");
+  node.localPromptValue = "";
+  node.model = node.body.querySelector(".mart-model");
+  node.resolution = node.body.querySelector(".mart-resolution");
+  node.aspectRatio = node.body.querySelector(".mart-aspect");
+  node.quality = node.body.querySelector(".mart-quality");
+  node.complexity = node.body.querySelector(".mart-complexity");
+  populateMartModelSelect(node.model);
+  node.model.value = martSettings.defaultModelId;
+  syncMartNodeModelConstraints(node);
+  node.resolution.value = martSettings.defaults.resolution;
+  node.aspectRatio.value = martSettings.defaults.aspectRatio;
+  node.quality.value = martSettings.defaults.quality;
+  node.complexity.value = martSettings.defaults.complexity;
+  node.status = node.body.querySelector(".kie-status");
+  node.detailsButton = node.body.querySelector(".kie-details");
+  node.errorButton = node.body.querySelector(".kie-error-info");
+  node.generateButton = node.body.querySelector(".kie-generate");
+  node.prompt.addEventListener("input", () => {
+    if (!node.prompt.readOnly) node.localPromptValue = node.prompt.value;
+  });
+  node.model.addEventListener("change", () => syncMartNodeModelConstraints(node));
+  node.detailsButton.addEventListener("click", (event) => {
+    event.stopPropagation();
+    openGenerationDetails(node, false, !node.hasRun);
+  });
+  node.errorButton.addEventListener("click", (event) => {
+    event.stopPropagation();
+    openGenerationDetails(node, true);
+  });
+  node.generateButton.addEventListener("click", () => void generateWithMart(node));
+
+  node.element.append(header, node.body);
+  attachConnectionPorts(node);
+  attachNodeDrag(node);
+  surface.appendChild(node.element);
+  nodes.set(id, node);
+  refreshGeneratorInput(node);
   selectNode(id);
   updateEmptyState();
   return node;
@@ -1573,8 +2226,28 @@ function fitToNodes() {
   applyView();
 }
 
-function openSettings() {
-  if (!kieSettings) return;
+function getSettingsNavItems() {
+  return Array.from(settingsNav.querySelectorAll("[data-settings-section]"));
+}
+
+function selectSettingsSection(sectionId) {
+  const targetId = settingsSections.has(sectionId) ? sectionId : "kie";
+  activeSettingsSection = targetId;
+  getSettingsNavItems().forEach((item) => {
+    const isActive = item.dataset.settingsSection === targetId;
+    item.classList.toggle("active", isActive);
+    item.setAttribute("aria-selected", String(isActive));
+  });
+  settingsPanels.querySelectorAll("[data-settings-panel]").forEach((panel) => {
+    const isActive = panel.dataset.settingsPanel === targetId;
+    panel.classList.toggle("active", isActive);
+    panel.hidden = !isActive;
+  });
+  settingsPanels.scrollTop = 0;
+}
+
+function openKieSettingsPanel() {
+  if (!kieSettings) return false;
   kieBaseUrl.value = kieSettings.baseUrl;
   kieUploadBaseUrl.value = kieSettings.uploadBaseUrl;
   kieApiKey.value = kieSettings.apiKey;
@@ -1589,15 +2262,10 @@ function openSettings() {
     appendKieModelGroup(group, group.id === kieSettings.defaultModelGroupId);
   });
   settingsMessage.textContent = "";
-  settingsDialog.showModal();
+  return true;
 }
 
-function closeSettings() {
-  settingsDialog.close();
-}
-
-async function saveSettings() {
-  if (settingsSaveButton.disabled) return;
+async function saveKieSettingsPanel() {
   const baseUrl = cleanBaseUrl(kieBaseUrl.value);
   const uploadBaseUrl = cleanBaseUrl(kieUploadBaseUrl.value);
   const apiKey = kieApiKey.value.trim();
@@ -1626,18 +2294,7 @@ async function saveSettings() {
   settingsSaveButton.disabled = true;
   try {
     window.localStorage.setItem(KIE_TOKEN_STORAGE_KEY, apiKey);
-    if (globalThis.__CANVAS_CONFIG_SAVE_URL__) {
-      const endpoint = new URL(globalThis.__CANVAS_CONFIG_SAVE_URL__, location.href);
-      if (endpoint.origin !== location.origin) throw new Error("配置保存地址必须与页面同源。");
-      const response = await fetch(endpoint, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(config),
-      });
-      if (!response.ok) throw new Error(`JSON 写入失败（${response.status}）。`);
-    } else {
-      downloadKieConfig(config);
-    }
+    await saveConfigJson(globalThis.__CANVAS_CONFIG_SAVE_URL__, KIE_CONFIG_FILE, config);
     kieSettings = { ...config, apiKey };
     try { window.localStorage.removeItem(KIE_SETTINGS_STORAGE_KEY); } catch { /* Token and JSON are already saved. */ }
     kieConfigNoticeText = "";
@@ -1651,6 +2308,100 @@ async function saveSettings() {
   } finally {
     settingsSaveButton.disabled = false;
   }
+}
+
+function openMartSettingsPanel() {
+  if (!martSettings) return false;
+  martBaseUrl.value = martSettings.baseUrl;
+  martApiKey.value = martSettings.apiKey;
+  martUploadMode.value = martSettings.uploadMode;
+  martDefaultModel.value = martSettings.defaultModelId;
+  populateMartRatioSelect(martDefaultRatio, martDefaultModel.value);
+  martDefaultResolution.value = martSettings.defaults.resolution;
+  martDefaultRatio.value = martSettings.defaults.aspectRatio;
+  martDefaultQuality.value = martSettings.defaults.quality;
+  martDefaultComplexity.value = martSettings.defaults.complexity;
+  martOutputFormat.value = martSettings.defaults.outputFormat;
+  martConfigNotice.textContent = martConfigNoticeText || (globalThis.__CANVAS_MART_CONFIG_SAVE_URL__
+    ? "保存将写入 canvas/mart-image2.json，API Key 仅保存在浏览器。"
+    : "保存将下载 mart-image2.json。请将文件放入项目 canvas 目录并发布；当前页面立即生效，重新加载时读取项目文件。API Key 不包含在文件中。");
+  martSettingsMessage.textContent = "";
+  return true;
+}
+
+async function saveMartSettingsPanel() {
+  const baseUrl = cleanBaseUrl(martBaseUrl.value);
+  const apiKey = martApiKey.value.trim();
+  if (!baseUrl) {
+    martSettingsMessage.textContent = "请输入 APIMart Base URL。";
+    martBaseUrl.focus();
+    return;
+  }
+  let config;
+  try {
+    config = parseMartConfig({
+      version: 1,
+      baseUrl,
+      uploadMode: martUploadMode.value,
+      defaultModelId: martDefaultModel.value,
+      defaults: {
+        resolution: martDefaultResolution.value,
+        aspectRatio: martDefaultRatio.value,
+        quality: martDefaultQuality.value,
+        complexity: martDefaultComplexity.value,
+        outputFormat: martOutputFormat.value,
+      },
+    });
+  } catch (error) {
+    martSettingsMessage.textContent = error.message;
+    return;
+  }
+  settingsSaveButton.disabled = true;
+  try {
+    window.localStorage.setItem(MART_TOKEN_STORAGE_KEY, apiKey);
+    await saveConfigJson(globalThis.__CANVAS_MART_CONFIG_SAVE_URL__, MART_CONFIG_FILE, config);
+    martSettings = { ...config, apiKey };
+    martConfigNoticeText = "";
+    nodes.forEach((node) => {
+      if (isMartNode(node)) refreshGeneratorInput(node);
+    });
+    updateSettingsButtonState();
+    closeSettings();
+  } catch (error) {
+    martSettingsMessage.textContent = error.message || "配置保存失败。";
+  } finally {
+    settingsSaveButton.disabled = false;
+  }
+}
+
+// Register each configurable node's open/save handlers here as new node settings panels are added.
+const settingsSections = new Map([
+  ["kie", { open: openKieSettingsPanel, save: saveKieSettingsPanel }],
+  ["mart", { open: openMartSettingsPanel, save: saveMartSettingsPanel }],
+]);
+
+function openSettings(sectionId) {
+  const readySections = [];
+  settingsSections.forEach((section, id) => {
+    const tab = settingsNav.querySelector(`[data-settings-section="${id}"]`);
+    const ready = section.open();
+    if (tab) tab.disabled = !ready;
+    if (ready) readySections.push(id);
+  });
+  if (!readySections.length) return;
+  const requested = typeof sectionId === "string" ? sectionId : activeSettingsSection;
+  const targetSection = readySections.includes(requested) ? requested : readySections[0];
+  selectSettingsSection(targetSection);
+  settingsDialog.showModal();
+}
+
+function closeSettings() {
+  settingsDialog.close();
+}
+
+async function saveSettings() {
+  if (settingsSaveButton.disabled) return;
+  await settingsSections.get(activeSettingsSection)?.save();
 }
 
 function hideContextMenu() {
@@ -1884,12 +2635,20 @@ createKieNodeButton.addEventListener("click", () => {
   hideContextMenu();
 });
 
+createMartNodeButton.addEventListener("click", () => {
+  createMartNode({
+    x: contextCanvasPoint.x - NODE_WIDTH / 2,
+    y: contextCanvasPoint.y - NODE_HEIGHT / 2,
+  });
+  hideContextMenu();
+});
+
 zoomInButton.addEventListener("click", () => setScale(view.scale * ZOOM_STEP));
 zoomOutButton.addEventListener("click", () => setScale(view.scale / ZOOM_STEP));
 zoomResetButton.addEventListener("click", () => setScale(1));
 fitButton.addEventListener("click", fitToNodes);
 function preloadPromptGuide() {
-  if (!promptGuideFrame.hasAttribute("src")) promptGuideFrame.src = "prompt-guide.html?v=20261030-images-1";
+  if (!promptGuideFrame.hasAttribute("src")) promptGuideFrame.src = "prompt-guide.html?v=20261210-1";
 }
 if ("requestIdleCallback" in window) window.requestIdleCallback(preloadPromptGuide, { timeout: 1500 });
 else window.setTimeout(preloadPromptGuide, 300);
@@ -1923,7 +2682,27 @@ window.addEventListener("message", (event) => {
     if (images.length) fitToNodes();
   }
 });
-settingsButton.addEventListener("click", openSettings);
+settingsButton.addEventListener("click", () => openSettings());
+settingsNav.addEventListener("click", (event) => {
+  const item = event.target.closest("[data-settings-section]");
+  if (item) selectSettingsSection(item.dataset.settingsSection);
+});
+settingsNav.addEventListener("keydown", (event) => {
+  const items = getSettingsNavItems();
+  const currentIndex = items.indexOf(event.target.closest("[data-settings-section]"));
+  if (currentIndex < 0) return;
+  if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+    event.preventDefault();
+    const nextItem = items[(currentIndex + 1) % items.length];
+    selectSettingsSection(nextItem.dataset.settingsSection);
+    nextItem.focus();
+  } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+    event.preventDefault();
+    const prevItem = items[(currentIndex - 1 + items.length) % items.length];
+    selectSettingsSection(prevItem.dataset.settingsSection);
+    prevItem.focus();
+  }
+});
 settingsCloseButton.addEventListener("click", closeSettings);
 settingsCancelButton.addEventListener("click", closeSettings);
 settingsSaveButton.addEventListener("click", saveSettings);
@@ -1939,6 +2718,13 @@ kieAddModelGroup.addEventListener("click", () => {
 kieApiKeyClear.addEventListener("click", () => {
   kieApiKey.value = "";
   kieApiKey.focus();
+});
+martApiKeyClear.addEventListener("click", () => {
+  martApiKey.value = "";
+  martApiKey.focus();
+});
+martDefaultModel.addEventListener("change", () => {
+  populateMartRatioSelect(martDefaultRatio, martDefaultModel.value);
 });
 settingsDialog.addEventListener("click", (event) => {
   if (event.target === settingsDialog) closeSettings();
@@ -2007,15 +2793,33 @@ updateEmptyState();
 kieDefaultResolution.replaceChildren(...KIE_RESOLUTIONS.map((value) => new Option(value, value)));
 kieDefaultRatio.replaceChildren(...KIE_RATIOS.map((value) => new Option(value, value)));
 kieDefaultQuality.replaceChildren(...KIE_QUALITIES.map((value) => new Option(value, value)));
+populateMartModelSelect(martDefaultModel);
+martDefaultResolution.replaceChildren(...MART_RESOLUTIONS.map((value) => new Option(value, value)));
+populateMartRatioSelect(martDefaultRatio, MART_MODELS[0].id);
+martDefaultQuality.replaceChildren(...MART_QUALITIES.map((value) => new Option(value, value)));
+martDefaultComplexity.replaceChildren(...MART_COMPLEXITIES.map((item) => new Option(item.label, item.id)));
+martOutputFormat.replaceChildren(...MART_OUTPUT_FORMATS.map((value) => new Option(value.toUpperCase(), value)));
 settingsButton.disabled = true;
 createKieNodeButton.disabled = true;
-loadKieSettings().then(() => {
-  settingsButton.disabled = false;
-  createKieNodeButton.disabled = false;
-}).catch((error) => {
-  settingsButton.title = `配置加载失败：${error.message}`;
-  emptyGuide.querySelector("p").textContent = `KIE 配置加载失败：${error.message} 请检查 canvas/${KIE_CONFIG_FILE} 后刷新。`;
-  console.error(error.message);
+createMartNodeButton.disabled = true;
+Promise.allSettled([loadKieSettings(), loadMartSettings()]).then(([kieResult, martResult]) => {
+  if (kieResult.status === "fulfilled") {
+    createKieNodeButton.disabled = false;
+  } else {
+    console.error(kieResult.reason?.message || kieResult.reason);
+  }
+  if (martResult.status === "fulfilled") {
+    createMartNodeButton.disabled = false;
+  } else {
+    console.error(martResult.reason?.message || martResult.reason);
+  }
+  if (kieResult.status === "fulfilled" || martResult.status === "fulfilled") {
+    settingsButton.disabled = false;
+    updateSettingsButtonState();
+  } else {
+    settingsButton.title = `配置加载失败：${kieResult.reason?.message || "未知错误"}`;
+    emptyGuide.querySelector("p").textContent = `节点配置加载失败，请检查 canvas/${KIE_CONFIG_FILE} 与 canvas/${MART_CONFIG_FILE} 后刷新。`;
+  }
 });
 
 try {
