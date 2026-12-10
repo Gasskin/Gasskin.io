@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>画布</title>
-  <link rel="stylesheet" href="style.css?v=20261114-kie26-1" />
+  <link rel="stylesheet" href="style.css?v=20261209-mart-1" />
 </head>
 <body>
   <main class="workspace" aria-label="画布工作区">
@@ -20,7 +20,7 @@
       <div class="topbar-actions">
         <button id="fitButton" class="action-button" type="button" title="将全部节点适应到当前屏幕">适应屏幕</button>
         <button id="promptGuideButton" class="action-button" type="button" aria-haspopup="dialog">提示词指南</button>
-        <button id="settingsButton" class="icon-button" type="button" aria-label="打开 KIE 设置" title="KIE 设置">
+        <button id="settingsButton" class="icon-button" type="button" aria-label="打开节点设置" title="节点设置">
           <span aria-hidden="true">&#9881;&#xfe0e;</span>
         </button>
       </div>
@@ -50,8 +50,6 @@
         <span><kbd>滚轮</kbd> 缩放</span>
         <span><kbd>左键拖动</kbd> 框选</span>
         <span><kbd>中键拖动</kbd> 平移</span>
-        <span><kbd>Ctrl+A</kbd> 全选</span>
-        <span><kbd>Ctrl+C/V</kbd> 复制粘贴</span>
       </div>
 
       <div class="zoom-control" aria-label="缩放控制">
@@ -83,20 +81,11 @@
         <span class="menu-icon kie" aria-hidden="true">K</span>
         <span><strong>KIE Image2</strong></span>
       </button>
-      <div class="context-menu-divider" role="separator"></div>
-      <p>节点编辑</p>
-      <button id="selectAllNodesButton" type="button" role="menuitem">
-        <span class="menu-icon edit" aria-hidden="true">⊞</span>
-        <span><strong>全选节点</strong><small>Ctrl+A</small></span>
+      <button id="createMartNodeButton" type="button" role="menuitem">
+        <span class="menu-icon mart" aria-hidden="true">M</span>
+        <span><strong>Mart Image2</strong></span>
       </button>
-      <button id="copyNodesButton" type="button" role="menuitem">
-        <span class="menu-icon edit" aria-hidden="true">❐</span>
-        <span><strong>复制选中</strong><small>Ctrl+C</small></span>
-      </button>
-      <button id="pasteNodesButton" type="button" role="menuitem">
-        <span class="menu-icon edit" aria-hidden="true">📋</span>
-        <span><strong>粘贴节点</strong><small>Ctrl+V</small></span>
-      </button>
+      <div class="menu-coming-soon">更多节点即将加入</div>
     </div>
 
     <div id="connectionContextMenu" class="context-menu connection-context-menu" role="menu" aria-hidden="true">
@@ -129,52 +118,167 @@
     <div class="settings-shell">
       <header class="settings-head">
         <div>
-          <p>KIE provider</p>
-          <h2 id="settingsTitle">KIE Image2 设置</h2>
+          <p>Canvas Settings</p>
+          <h2 id="settingsTitle">节点设置</h2>
         </div>
         <button id="settingsCloseButton" class="dialog-close" type="button" aria-label="关闭设置">×</button>
       </header>
-      <div class="settings-content">
-        <label class="settings-field">
-          <span>Base URL</span>
-          <input id="kieBaseUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://api.kie.ai" />
-          <small>创建任务与任务查询路径会自动拼接到此地址。</small>
-        </label>
-        <label class="settings-field">
-          <span>Upload Base URL</span>
-          <input id="kieUploadBaseUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://kieai.redpandaai.co" />
-          <small>本地图片会先上传到 KIE 临时文件服务，再用于图生图。</small>
-        </label>
-        <label class="settings-field">
-          <span>API Key</span>
-          <span class="settings-token-field">
-            <input id="kieApiKey" type="password" autocomplete="off" placeholder="输入 KIE API Key" />
-            <button id="kieApiKeyClear" type="button">清除</button>
-          </span>
-          <small>仅保存在当前浏览器的 localStorage 中。</small>
-        </label>
-        <section class="model-groups-section" aria-labelledby="kieModelGroupsTitle">
-          <div class="model-groups-heading">
-            <h3 id="kieModelGroupsTitle">模型分组</h3>
-            <button id="kieAddModelGroup" class="settings-button secondary" type="button">添加分组</button>
+      <div class="settings-workspace">
+        <aside class="settings-sidebar" aria-label="可设置节点">
+          <p class="settings-sidebar-label">节点列表</p>
+          <div id="settingsNav" class="settings-nav" role="tablist" aria-orientation="vertical">
+            <button
+              id="settingsTabKie"
+              class="settings-nav-item active"
+              type="button"
+              role="tab"
+              aria-selected="true"
+              aria-controls="settingsPanelKie"
+              data-settings-section="kie"
+            >
+              <span class="settings-nav-icon kie" aria-hidden="true">K</span>
+              <span class="settings-nav-meta">
+                <strong>KIE Image2</strong>
+                <small id="kieNavStatus">尚未配置 API Key</small>
+              </span>
+            </button>
+            <button
+              id="settingsTabMart"
+              class="settings-nav-item"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-controls="settingsPanelMart"
+              data-settings-section="mart"
+            >
+              <span class="settings-nav-icon mart" aria-hidden="true">M</span>
+              <span class="settings-nav-meta">
+                <strong>Mart Image2</strong>
+                <small id="martNavStatus">尚未配置 API Key</small>
+              </span>
+            </button>
           </div>
-          <p class="model-groups-help">每组包含文生图和图生图模型，连接图片后自动切换。勾选默认分组，新建节点将优先使用该组。</p>
-          <div id="kieModelGroups" class="model-groups-list"></div>
-        </section>
-        <label class="settings-field">
-          <span>新建节点默认分辨率</span>
-          <select id="kieDefaultResolution"></select>
-        </label>
-        <label class="settings-field">
-          <span>新建节点默认比例</span>
-          <select id="kieDefaultRatio"></select>
-        </label>
-        <label class="settings-field">
-          <span>新建节点默认质量（GPT2.6）</span>
-          <select id="kieDefaultQuality"></select>
-        </label>
-        <p id="kieConfigNotice" class="model-groups-help"></p>
-        <p id="settingsMessage" class="settings-message" role="status" aria-live="polite"></p>
+          <p class="settings-sidebar-hint">更多节点设置即将加入</p>
+        </aside>
+        <div id="settingsPanels" class="settings-panels">
+          <section
+            id="settingsPanelKie"
+            class="settings-panel active"
+            role="tabpanel"
+            aria-labelledby="settingsTabKie"
+            data-settings-panel="kie"
+          >
+            <div class="settings-panel-head">
+              <p>KIE provider</p>
+              <h3>KIE Image2 设置</h3>
+            </div>
+            <div class="settings-content">
+              <label class="settings-field">
+                <span>Base URL</span>
+                <input id="kieBaseUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://api.kie.ai" />
+                <small>创建任务与任务查询路径会自动拼接到此地址。</small>
+              </label>
+              <label class="settings-field">
+                <span>Upload Base URL</span>
+                <input id="kieUploadBaseUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://kieai.redpandaai.co" />
+                <small>本地图片会先上传到 KIE 临时文件服务，再用于图生图。</small>
+              </label>
+              <label class="settings-field">
+                <span>API Key</span>
+                <span class="settings-token-field">
+                  <input id="kieApiKey" type="password" autocomplete="off" placeholder="输入 KIE API Key" />
+                  <button id="kieApiKeyClear" type="button">清除</button>
+                </span>
+                <small>仅保存在当前浏览器的 localStorage 中。</small>
+              </label>
+              <section class="model-groups-section" aria-labelledby="kieModelGroupsTitle">
+                <div class="model-groups-heading">
+                  <h3 id="kieModelGroupsTitle">模型分组</h3>
+                  <button id="kieAddModelGroup" class="settings-button secondary" type="button">添加分组</button>
+                </div>
+                <p class="model-groups-help">每组包含文生图和图生图模型，连接图片后自动切换。勾选默认分组，新建节点将优先使用该组。</p>
+                <div id="kieModelGroups" class="model-groups-list"></div>
+              </section>
+              <label class="settings-field">
+                <span>新建节点默认分辨率</span>
+                <select id="kieDefaultResolution"></select>
+              </label>
+              <label class="settings-field">
+                <span>新建节点默认比例</span>
+                <select id="kieDefaultRatio"></select>
+              </label>
+              <label class="settings-field">
+                <span>新建节点默认质量（GPT2.6）</span>
+                <select id="kieDefaultQuality"></select>
+              </label>
+              <p id="kieConfigNotice" class="model-groups-help"></p>
+              <p id="settingsMessage" class="settings-message" role="status" aria-live="polite"></p>
+            </div>
+          </section>
+          <section
+            id="settingsPanelMart"
+            class="settings-panel"
+            role="tabpanel"
+            aria-labelledby="settingsTabMart"
+            data-settings-panel="mart"
+            hidden
+          >
+            <div class="settings-panel-head">
+              <p>APIMart provider</p>
+              <h3>Mart Image2 设置</h3>
+            </div>
+            <div class="settings-content">
+              <label class="settings-field">
+                <span>Base URL</span>
+                <input id="martBaseUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://api.apimart.ai" />
+                <small>生图提交（/v1/images/generations）、任务查询（/v1/tasks）与图片上传（/v1/uploads/images）均拼接到此地址。</small>
+              </label>
+              <label class="settings-field">
+                <span>API Key</span>
+                <span class="settings-token-field">
+                  <input id="martApiKey" type="password" autocomplete="off" placeholder="输入 APIMart API Key" />
+                  <button id="martApiKeyClear" type="button">清除</button>
+                </span>
+                <small>仅保存在当前浏览器的 localStorage 中。</small>
+              </label>
+              <label class="settings-field">
+                <span>本地图片传入方式</span>
+                <select id="martUploadMode">
+                  <option value="upload">上传到 APIMart 临时文件服务（/v1/uploads/images?retention_days=3）</option>
+                  <option value="data-url">转为 Base64 Data URL（免上传，单张不超过 20 MB）</option>
+                </select>
+                <small>仅用于本地上传或生成的图片节点；公网 HTTP(S) 图片链接会直接透传。</small>
+              </label>
+              <label class="settings-field">
+                <span>新建节点默认模型版本</span>
+                <select id="martDefaultModel"></select>
+                <small>标准版按 Token 计费（支持 15 种比例）；Ext 版按张固定价计费（支持 10 种比例）。</small>
+              </label>
+              <label class="settings-field">
+                <span>新建节点默认分辨率</span>
+                <select id="martDefaultResolution"></select>
+              </label>
+              <label class="settings-field">
+                <span>新建节点默认比例</span>
+                <select id="martDefaultRatio"></select>
+              </label>
+              <label class="settings-field">
+                <span>新建节点默认质量</span>
+                <select id="martDefaultQuality"></select>
+              </label>
+              <label class="settings-field">
+                <span>新建节点默认规划强度（complexity）</span>
+                <select id="martDefaultComplexity"></select>
+              </label>
+              <label class="settings-field">
+                <span>默认输出格式（output_format）</span>
+                <select id="martOutputFormat"></select>
+              </label>
+              <p id="martConfigNotice" class="model-groups-help"></p>
+              <p id="martSettingsMessage" class="settings-message" role="status" aria-live="polite"></p>
+            </div>
+          </section>
+        </div>
       </div>
       <footer class="settings-actions">
         <button id="settingsCancelButton" class="settings-button secondary" type="button">取消</button>
@@ -187,7 +291,7 @@
     <div class="details-shell">
       <header class="details-head">
         <div>
-          <p>KIE Image2</p>
+          <p id="generationDetailsProvider">KIE Image2</p>
           <h2 id="generationDetailsTitle">调用详情</h2>
         </div>
         <button id="generationDetailsClose" class="dialog-close" type="button" aria-label="关闭调用详情">×</button>
@@ -224,6 +328,6 @@
       </label>
     </div>
   </template>
-  <script src="app.js?v=20261114-kie26-1"></script>
+  <script src="app.js?v=20261210-1"></script>
 </body>
 </html>

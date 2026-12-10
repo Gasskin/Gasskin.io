@@ -4,12 +4,6 @@
   "uploadBaseUrl": "https://kieai.redpandaai.co",
   "modelGroups": [
     {
-      "id": "image2.6F",
-      "name": "GPT2.6F",
-      "textModel": "gpt-image-2-6/flare-text-to-image",
-      "imageModel": "gpt-image-2-6/flare-image-to-image"
-    },
-    {
       "id": "image2.6S",
       "name": "GPT2.6S",
       "textModel": "gpt-image-2-6/sunburst-text-to-image",
@@ -19,7 +13,7 @@
   "defaultModelGroupId": "image2.6S",
   "defaults": {
     "resolution": "2K",
-    "aspectRatio": "16:9",
+    "aspectRatio": "3:4",
     "quality": "high"
   }
 }
