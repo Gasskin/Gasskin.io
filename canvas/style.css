@@ -883,6 +883,32 @@ kbd {
 .context-submenu-wrap > button:hover,
 .context-submenu > button:hover { background: rgba(255, 255, 255, 0.075); }
 
+.context-menu > button:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.context-menu > button:disabled:hover {
+  background: transparent;
+}
+
+.context-menu-divider {
+  height: 1px;
+  margin: 7px 6px;
+  background: var(--line);
+}
+
+.context-menu button small {
+  color: #858a94;
+  font-size: 11px;
+}
+
+.menu-icon.edit {
+  color: #b7c2d6;
+  background: rgba(183, 194, 214, 0.1);
+  font-size: 16px;
+}
+
 .menu-icon {
   display: grid;
   width: 34px;

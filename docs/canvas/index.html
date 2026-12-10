@@ -50,6 +50,8 @@
         <span><kbd>滚轮</kbd> 缩放</span>
         <span><kbd>左键拖动</kbd> 框选</span>
         <span><kbd>中键拖动</kbd> 平移</span>
+        <span><kbd>Ctrl+A</kbd> 全选</span>
+        <span><kbd>Ctrl+C/V</kbd> 复制粘贴</span>
       </div>
 
       <div class="zoom-control" aria-label="缩放控制">
@@ -81,7 +83,20 @@
         <span class="menu-icon kie" aria-hidden="true">K</span>
         <span><strong>KIE Image2</strong></span>
       </button>
-      <div class="menu-coming-soon">更多节点即将加入</div>
+      <div class="context-menu-divider" role="separator"></div>
+      <p>节点编辑</p>
+      <button id="selectAllNodesButton" type="button" role="menuitem">
+        <span class="menu-icon edit" aria-hidden="true">⊞</span>
+        <span><strong>全选节点</strong><small>Ctrl+A</small></span>
+      </button>
+      <button id="copyNodesButton" type="button" role="menuitem">
+        <span class="menu-icon edit" aria-hidden="true">❐</span>
+        <span><strong>复制选中</strong><small>Ctrl+C</small></span>
+      </button>
+      <button id="pasteNodesButton" type="button" role="menuitem">
+        <span class="menu-icon edit" aria-hidden="true">📋</span>
+        <span><strong>粘贴节点</strong><small>Ctrl+V</small></span>
+      </button>
     </div>
 
     <div id="connectionContextMenu" class="context-menu connection-context-menu" role="menu" aria-hidden="true">
