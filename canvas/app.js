@@ -2,6 +2,7 @@
 
 const NODE_WIDTH = 800;
 const NODE_HEIGHT = NODE_WIDTH * 9 / 16;
+const PASTE_OFFSET = 52;
 const CONNECTION_SNAP_RADIUS = 44;
 const MIN_SCALE = 0.05;
 const MAX_SCALE = 32;
@@ -76,6 +77,9 @@ const createImageNodeButton = document.getElementById("createImageNodeButton");
 const createTextNodeButton = document.getElementById("createTextNodeButton");
 const createKieNodeButton = document.getElementById("createKieNodeButton");
 const createMartNodeButton = document.getElementById("createMartNodeButton");
+const selectAllNodesButton = document.getElementById("selectAllNodesButton");
+const copyNodesButton = document.getElementById("copyNodesButton");
+const pasteNodesButton = document.getElementById("pasteNodesButton");
 const fitButton = document.getElementById("fitButton");
 const promptGuideButton = document.getElementById("promptGuideButton");
 const promptGuideDialog = document.getElementById("promptGuideDialog");
@@ -145,6 +149,8 @@ const selectedNodeIds = new Set();
 let selectedConnectionId = null;
 let contextConnectionId = null;
 let contextCanvasPoint = { x: 0, y: 0 };
+let nodeClipboard = null;
+let nodeClipboardPasteCount = 0;
 let dragDepth = 0;
 let kieSettings = null;
 let kieConfigNoticeText = "";
@@ -513,6 +519,13 @@ function resetView() {
 
 function updateEmptyState() {
   emptyGuide.classList.toggle("hidden", nodes.size > 0);
+}
+
+function isEditableElement(target) {
+  return target instanceof HTMLInputElement
+    || target instanceof HTMLTextAreaElement
+    || target instanceof HTMLSelectElement
+    || (target instanceof HTMLElement && target.isContentEditable);
 }
 
 function setSelectedNodes(ids, primaryId = null) {
@@ -994,7 +1007,7 @@ function setNodeImageSource(node, { src, name, file = null, revokeOnRemove = fal
   image.title = "点击预览图片";
   image.addEventListener("click", (event) => {
     event.stopPropagation();
-    if (node.wasDragged) return;
+    if (node.wasDragged || node.suppressClick || event.ctrlKey || event.metaKey || event.shiftKey) return;
     selectNode(node.id);
     openPreview(node);
   });
@@ -1017,6 +1030,18 @@ function attachNodeDrag(node) {
     if (event.button !== 0) return;
     if (event.target instanceof Element && event.target.closest("button, input, textarea, select, option")) return;
     event.stopPropagation();
+    viewport.focus({ preventScroll: true });
+    const hasSelectionModifier = event.ctrlKey || event.metaKey || event.shiftKey;
+    if (hasSelectionModifier) {
+      node.suppressClick = true;
+      const clearSuppressClick = () => {
+        window.setTimeout(() => { node.suppressClick = false; }, 0);
+        window.removeEventListener("pointerup", clearSuppressClick);
+        window.removeEventListener("pointercancel", clearSuppressClick);
+      };
+      window.addEventListener("pointerup", clearSuppressClick);
+      window.addEventListener("pointercancel", clearSuppressClick);
+    }
     if (event.ctrlKey || event.metaKey) {
       selectNode(node.id, { additive: true, toggle: true });
       if (!selectedNodeIds.has(node.id)) return;
@@ -1144,6 +1169,11 @@ function createImageNode({ x, y, file = null, source = null, openPicker = false 
   });
   placeholder.addEventListener("click", (event) => {
     event.stopPropagation();
+    if (event.ctrlKey || event.metaKey || event.shiftKey) {
+      viewport.focus({ preventScroll: true });
+      selectNode(id, { additive: true, toggle: event.ctrlKey || event.metaKey });
+      return;
+    }
     selectNode(id);
     input.click();
   });
@@ -1162,7 +1192,7 @@ function createImageNode({ x, y, file = null, source = null, openPicker = false 
   return node;
 }
 
-function createTextNode({ x, y, text = "" } = {}) {
+function createTextNode({ x, y, text = "", autoFocus = true } = {}) {
   nodeSequence += 1;
   const id = `text-${nodeSequence}`;
   const center = canvasCenter();
@@ -1242,7 +1272,13 @@ function createTextNode({ x, y, text = "" } = {}) {
   nodes.set(id, node);
   selectNode(id);
   updateEmptyState();
-  window.setTimeout(() => node.textInput.focus(), 0);
+  if (autoFocus) {
+    window.setTimeout(() => {
+      if (!nodes.has(id) || selectedNodeIds.size !== 1 || !selectedNodeIds.has(id)) return;
+      if (isEditableElement(document.activeElement)) return;
+      node.textInput.focus();
+    }, 0);
+  }
   return node;
 }
 
@@ -2412,9 +2448,185 @@ function hideContextMenu() {
   contextConnectionId = null;
 }
 
+function selectAllNodes() {
+  if (!nodes.size) return false;
+  hideContextMenu();
+  setSelectedNodes(nodes.keys());
+  viewport.focus({ preventScroll: true });
+  return true;
+}
+
+function copySelectedNodes() {
+  if (!selectedNodeIds.size) return false;
+  const copiedIds = new Set(selectedNodeIds);
+  const copiedNodes = [];
+  copiedIds.forEach((id) => {
+    const node = nodes.get(id);
+    if (!node) return;
+    if (node.type === "image") {
+      copiedNodes.push({
+        id: node.id,
+        type: "image",
+        x: node.x,
+        y: node.y,
+        name: node.name,
+        file: node.file || null,
+        objectUrl: node.objectUrl || null,
+        revokeObjectUrl: Boolean(node.revokeObjectUrl),
+      });
+    } else if (node.type === "text") {
+      copiedNodes.push({
+        id: node.id,
+        type: "text",
+        x: node.x,
+        y: node.y,
+        text: node.textInput.value,
+      });
+    } else if (node.type === "kie") {
+      copiedNodes.push({
+        id: node.id,
+        type: "kie",
+        x: node.x,
+        y: node.y,
+        localPromptValue: node.localPromptValue ?? (node.prompt.readOnly ? "" : node.prompt.value),
+        model: node.model.value,
+        resolution: node.resolution.value,
+        aspectRatio: node.aspectRatio.value,
+        quality: node.quality.value,
+      });
+    } else if (node.type === "mart") {
+      copiedNodes.push({
+        id: node.id,
+        type: "mart",
+        x: node.x,
+        y: node.y,
+        localPromptValue: node.localPromptValue ?? (node.prompt.readOnly ? "" : node.prompt.value),
+        model: node.model.value,
+        resolution: node.resolution.value,
+        aspectRatio: node.aspectRatio.value,
+        quality: node.quality.value,
+        complexity: node.complexity.value,
+      });
+    }
+  });
+  if (!copiedNodes.length) return false;
+
+  const copiedConnections = Array.from(connections.values())
+    .filter((connection) => copiedIds.has(connection.fromNodeId) && copiedIds.has(connection.toNodeId))
+    .map((connection) => ({
+      fromNodeId: connection.fromNodeId,
+      toNodeId: connection.toNodeId,
+    }));
+
+  nodeClipboard = {
+    nodes: copiedNodes,
+    connections: copiedConnections,
+  };
+  nodeClipboardPasteCount = 0;
+  return true;
+}
+
+function pasteCopiedNodes({ anchorPoint = null } = {}) {
+  if (!nodeClipboard?.nodes?.length) return false;
+
+  let deltaX = 0;
+  let deltaY = 0;
+  if (anchorPoint) {
+    const minX = Math.min(...nodeClipboard.nodes.map((item) => item.x));
+    const minY = Math.min(...nodeClipboard.nodes.map((item) => item.y));
+    deltaX = anchorPoint.x - minX;
+    deltaY = anchorPoint.y - minY;
+  } else {
+    nodeClipboardPasteCount += 1;
+    deltaX = nodeClipboardPasteCount * PASTE_OFFSET;
+    deltaY = nodeClipboardPasteCount * PASTE_OFFSET;
+  }
+
+  const idMap = new Map();
+  const createdIds = [];
+
+  nodeClipboard.nodes.forEach((item) => {
+    const x = item.x + deltaX;
+    const y = item.y + deltaY;
+    let created = null;
+
+    if (item.type === "image") {
+      if (item.file) {
+        created = createImageNode({ x, y, file: item.file });
+        if (created && item.name && created.name !== item.name) {
+          created.name = item.name;
+          created.title.textContent = item.name;
+          created.element.setAttribute("aria-label", item.name);
+        }
+      } else if (item.objectUrl) {
+        created = createImageNode({
+          x,
+          y,
+          source: {
+            src: item.objectUrl,
+            name: item.name,
+            file: null,
+            revokeOnRemove: false,
+          },
+        });
+      } else {
+        created = createImageNode({ x, y });
+      }
+    } else if (item.type === "text") {
+      created = createTextNode({ x, y, text: item.text, autoFocus: false });
+    } else if (item.type === "kie") {
+      created = createKieNode({ x, y });
+      if (created) {
+        created.localPromptValue = item.localPromptValue;
+        created.prompt.value = item.localPromptValue;
+        if (Array.from(created.model.options).some((opt) => opt.value === item.model)) {
+          created.model.value = item.model;
+        }
+        refreshKieModelOptions(created);
+        created.resolution.value = item.resolution;
+        created.aspectRatio.value = item.aspectRatio;
+        created.quality.value = item.quality;
+      }
+    } else if (item.type === "mart") {
+      created = createMartNode({ x, y });
+      if (created) {
+        created.localPromptValue = item.localPromptValue;
+        created.prompt.value = item.localPromptValue;
+        if (Array.from(created.model.options).some((opt) => opt.value === item.model)) {
+          created.model.value = item.model;
+        }
+        syncMartNodeModelConstraints(created);
+        created.resolution.value = item.resolution;
+        created.aspectRatio.value = item.aspectRatio;
+        created.quality.value = item.quality;
+        created.complexity.value = item.complexity;
+      }
+    }
+
+    if (created) {
+      idMap.set(item.id, created.id);
+      createdIds.push(created.id);
+    }
+  });
+
+  nodeClipboard.connections.forEach((connection) => {
+    const fromId = idMap.get(connection.fromNodeId);
+    const toId = idMap.get(connection.toNodeId);
+    if (fromId && toId) connectNodes(fromId, toId);
+  });
+
+  if (!createdIds.length) return false;
+  setSelectedNodes(createdIds, createdIds[0]);
+  viewport.focus({ preventScroll: true });
+  return true;
+}
+
 function showContextMenu(clientX, clientY) {
   hideContextMenu();
   contextCanvasPoint = screenToCanvas(clientX, clientY);
+  selectAllNodesButton.disabled = nodes.size === 0;
+  copyNodesButton.disabled = selectedNodeIds.size === 0;
+  pasteNodesButton.disabled = !nodeClipboard?.nodes?.length;
   contextMenu.classList.add("open");
   contextMenu.setAttribute("aria-hidden", "false");
 
@@ -2514,6 +2726,7 @@ viewport.addEventListener("pointerdown", (event) => {
   if (!isBackground) return;
   event.preventDefault();
   event.stopPropagation();
+  viewport.focus({ preventScroll: true });
   hideContextMenu();
 
   const viewportRect = viewport.getBoundingClientRect();
@@ -2643,6 +2856,20 @@ createMartNodeButton.addEventListener("click", () => {
   hideContextMenu();
 });
 
+selectAllNodesButton.addEventListener("click", () => {
+  selectAllNodes();
+});
+
+copyNodesButton.addEventListener("click", () => {
+  copySelectedNodes();
+  hideContextMenu();
+});
+
+pasteNodesButton.addEventListener("click", () => {
+  pasteCopiedNodes({ anchorPoint: contextCanvasPoint });
+  hideContextMenu();
+});
+
 zoomInButton.addEventListener("click", () => setScale(view.scale * ZOOM_STEP));
 zoomOutButton.addEventListener("click", () => setScale(view.scale / ZOOM_STEP));
 zoomResetButton.addEventListener("click", () => setScale(1));
@@ -2668,7 +2895,7 @@ window.addEventListener("message", (event) => {
     if (!Array.isArray(images) || images.some((name) => typeof name !== "string"
         || !name.trim() || /[/\\]/.test(name) || name === "." || name === "..")) return;
     promptGuideDialog.close();
-    const textNode = createTextNode({ text: event.data.content });
+    const textNode = createTextNode({ text: event.data.content, autoFocus: images.length === 0 });
     const createdIds = [textNode.id];
     images.forEach((name, index) => {
       const imageNode = createImageNode({
@@ -2679,7 +2906,10 @@ window.addEventListener("message", (event) => {
       createdIds.push(imageNode.id);
     });
     setSelectedNodes(createdIds, textNode.id);
-    if (images.length) fitToNodes();
+    if (images.length) {
+      fitToNodes();
+      viewport.focus({ preventScroll: true });
+    }
   }
 });
 settingsButton.addEventListener("click", () => openSettings());
@@ -2745,9 +2975,28 @@ document.addEventListener("pointerdown", (event) => {
 document.addEventListener("keydown", (event) => {
   if (promptGuideDialog.open) return;
   if (previewDialog.open || settingsDialog.open || generationDetailsDialog.open) return;
-  const editable = event.target instanceof HTMLInputElement
-    || event.target instanceof HTMLTextAreaElement
-    || event.target instanceof HTMLSelectElement;
+  const editable = isEditableElement(event.target);
+  const hasModifier = (event.ctrlKey || event.metaKey) && !event.altKey;
+  const key = event.key.toLowerCase();
+
+  if (hasModifier && !editable) {
+    if (key === "a") {
+      event.preventDefault();
+      selectAllNodes();
+      return;
+    }
+    if (key === "c" && selectedNodeIds.size) {
+      event.preventDefault();
+      copySelectedNodes();
+      return;
+    }
+    if (key === "v" && nodeClipboard?.nodes?.length) {
+      event.preventDefault();
+      pasteCopiedNodes();
+      return;
+    }
+  }
+
   if ((event.key === "Delete" || event.key === "Backspace") && selectedNodeIds.size && !editable && !previewDialog.open) {
     event.preventDefault();
     Array.from(selectedNodeIds).forEach((nodeId) => removeNode(nodeId));
