@@ -10,6 +10,7 @@ export function resetCombat(balls) {
     ball.hp = ball.maxHp;
     ball.biting = null;
     ball.heldBy = null;
+    ball.knockback = null;
     ball.skillTime = 0;
     if (ball.candy) {
       ball.locked = null;
@@ -32,16 +33,18 @@ function release(owner) {
   owner.biting = null;
 }
 
-function strike(owner, target, percent) {
+function strike(owner, target, percent, knockback) {
   damage(target, owner.attack, percent);
-  if (!target.hp) {
+  if (!target.hp || knockback) {
     if (target.biting) release(target);
     if (target.heldBy) release(target.heldBy);
   }
+  if (target.hp && knockback) target.knockback = knockback;
 }
 
 function trigger(owner, target) {
-  if (!owner.hp || !target.hp || owner.biting || owner.heldBy || owner.summon || owner.candy || owner.burn) return;
+  if (!owner.hp || !target.hp || owner.knockback || target.knockback) return;
+  if (owner.biting || owner.heldBy || owner.summon || owner.candy || owner.burn) return;
   if (!owner.bite) return strike(owner, target);
   if (target.heldBy || target.biting) return;
   owner.biting = {
@@ -97,11 +100,11 @@ function summonBird(owner) {
 }
 
 function fireCandy(owner, balls) {
-  if (!owner.locked?.hp) {
+  if (!owner.locked?.hp || owner.locked.knockback) {
     let nearest = Infinity;
     owner.locked = null;
     for (const enemy of balls) {
-      if (!enemy.hp || enemy.team === owner.team) continue;
+      if (!enemy.hp || enemy.knockback || enemy.team === owner.team) continue;
       const distance = Math.hypot(enemy.x - owner.x, enemy.y - owner.y);
       if (distance < nearest) {
         owner.locked = enemy;
@@ -109,7 +112,9 @@ function fireCandy(owner, balls) {
       }
     }
   }
-  if (owner.locked) owner.shots.push({ x: owner.x, y: owner.y, target: owner.locked });
+  if (!owner.locked) return;
+  const chocolate = Math.random() * 100 < owner.candy.chocolateChance;
+  owner.shots.push({ x: owner.x, y: owner.y, target: owner.locked, chocolate });
 }
 
 // 糖果只追踪发射时锁定的目标，不参与小球碰撞或反弹。
@@ -121,8 +126,16 @@ function advanceCandy(owner, dt) {
     const dx = target.x - shot.x;
     const dy = target.y - shot.y;
     const distance = Math.hypot(dx, dy);
-    if (!target.hp || distance <= target.radius + travel) {
-      if (target.hp) strike(owner, target);
+    if (!target.hp || target.knockback) {
+      owner.shots.splice(i, 1);
+    } else if (distance <= target.radius + travel) {
+      if (shot.chocolate) {
+        const { chocolateDamagePercent, knockbackForce } = owner.candy;
+        const angle = distance ? Math.atan2(dy, dx) : Math.atan2(target.y - owner.y, target.x - owner.x);
+        strike(owner, target, chocolateDamagePercent, {
+          vx: knockbackForce * Math.cos(angle), vy: knockbackForce * Math.sin(angle),
+        });
+      } else strike(owner, target);
       owner.shots.splice(i, 1);
     } else {
       shot.x += travel * dx / distance;
@@ -132,12 +145,15 @@ function advanceCandy(owner, dt) {
 }
 
 export function advanceSkills(balls, dt) {
+  // 先结算已发射的糖果，避免本步被击退的角色因遍历顺序不同而触发技能。
+  for (const owner of balls) {
+    if (owner.shots?.length) advanceCandy(owner, dt);
+  }
   const ready = [];
   for (const owner of balls) {
     const skill = owner.summon || owner.candy || owner.burn;
     if (!skill) continue;
-    if (owner.candy) advanceCandy(owner, dt);
-    if (!owner.hp || owner.heldBy) continue;
+    if (!owner.hp || owner.heldBy || owner.knockback) continue;
     owner.skillTime += dt;
     if (owner.skillTime + 1e-9 >= skill.interval) {
       owner.skillTime -= skill.interval;
@@ -152,7 +168,7 @@ export function advanceSkills(balls, dt) {
       if (active < owner.summon.maxActive) balls.push(summonBird(owner));
     } else if (owner.burn) {
       for (const enemy of balls) {
-        if (!enemy.hp || enemy.team === owner.team) continue;
+        if (!enemy.hp || enemy.knockback || enemy.team === owner.team) continue;
         // 敌方球体与火圈相交即命中，莺燕按自身较小的半径计算。
         if (Math.hypot(enemy.x - owner.x, enemy.y - owner.y) <= owner.burnRadius + enemy.radius + 1e-9) {
           strike(owner, enemy, owner.burn.damagePercent);

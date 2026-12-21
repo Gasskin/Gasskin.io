@@ -1,8 +1,8 @@
 import xiaoman from './characters/xiaoman/config.js?v=burn';
 import moying from './characters/moying/config.js?v=burn';
-import zhuren from './characters/zhuren/config.js?v=burn';
+import zhuren from './characters/zhuren/config.js?v=chocolate';
 import erciyuan from './characters/erciyuan/config.js?v=burn';
-import { reset, step } from './physics.js?v=burn';
+import { reset, step } from './physics.js?v=chocolate';
 import './skyline.js';
 
 const start = document.querySelector('#start');
@@ -273,19 +273,20 @@ function draw() {
     if (ball.shots) {
       for (const shot of ball.shots) {
         const candy = candies.children[count++] || candies.appendChild(document.createElement('i'));
+        candy.classList.toggle('chocolate', shot.chocolate);
         candy.style.left = shot.x * 100 + '%';
         candy.style.top = shot.y * 100 + '%';
         candy.style.setProperty('--team', ball.el.style.getPropertyValue('--team'));
       }
     }
-    const { el, x, y, radius, hp, bar, amount, biting, heldBy } = ball;
+    const { el, x, y, radius, hp, bar, amount, biting, heldBy, knockback } = ball;
     if (ball.aura) {
-      ball.aura.hidden = !hp || !!heldBy;
+      ball.aura.hidden = !hp || !!heldBy || !!knockback;
       ball.aura.style.left = x * 100 + '%';
       ball.aura.style.top = y * 100 + '%';
       ball.aura.style.setProperty('--phase', ball.skillTime / ball.burn.interval);
     }
-    const status = biting ? '撕咬' : heldBy ? '被咬住' : '';
+    const status = knockback ? '击退' : biting ? '撕咬' : heldBy ? '被咬住' : '';
     if (status !== el.dataset.status) el.dataset.status = status;
     if (bar.value !== hp) {
       if (hp < bar.value) el.animate([{ filter: 'brightness(2)' }, { filter: 'none' }], 180);

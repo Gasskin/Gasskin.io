@@ -159,6 +159,8 @@ h1::after { transform: scaleX(-1); }
   font-size: clamp(10px, calc(var(--size) * .02), 14px);
 }
 .ball[data-status="撕咬"]::before { color: #ffda49; }
+.ball[data-status="击退"] { opacity: .75; border-style: dashed; }
+.ball[data-status="击退"]::before { background: #502707; color: #ffe6ac; }
 .ball[data-slot]::after {
   content: attr(data-slot);
   position: absolute;
@@ -192,6 +194,16 @@ h1::after { transform: scaleX(-1); }
 }
 #candies i::before { right: 100%; }
 #candies i::after { left: 100%; transform: scaleX(-1); }
+#candies i.chocolate {
+  width: clamp(25px, calc(var(--size) * .055), 44px);
+  aspect-ratio: 3 / 2;
+  border: 2px solid #ffda92;
+  border-radius: 4px;
+  background:
+    linear-gradient(90deg, #d79056, #0000 14% 87%, #481d14 88%) 0 0 / 33.333% 100%,
+    linear-gradient(#f9b375, #9a4e2f 18%, #79341e 80%, #36150c 82%) 0 0 / 100% 50%;
+}
+#candies i.chocolate::before, #candies i.chocolate::after { content: none; }
 #result {
   position: absolute;
   inset: 0;
