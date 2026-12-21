@@ -12,6 +12,12 @@
     "icon": "🧩",
     "description": "将多张图片按自定义行列拼接为一张大图",
     "path": "stitch/index.html"
+  },
+  {
+    "id": "qqfight",
+    "title": "qqfight",
+    "icon": "🥊",
+    "path": "qqfight/index.html"
   }
 ]
 
