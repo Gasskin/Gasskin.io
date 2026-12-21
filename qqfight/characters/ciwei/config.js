@@ -1,6 +1,6 @@
 const shell = {
   passive: true,
-  interval: 3, // 秒
+  interval: 1, // 秒
   heal: 1,
   reflectPercent: 70,
 };

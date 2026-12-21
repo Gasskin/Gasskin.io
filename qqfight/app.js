@@ -4,7 +4,7 @@ import zhuren from './characters/zhuren/config.js?v=candy-050';
 import erciyuan from './characters/erciyuan/config.js?v=passive-25';
 import jiangjun from './characters/jiangjun/config.js';
 import laotou from './characters/laotou/config.js?v=splash8';
-import ciwei from './characters/ciwei/config.js';
+import ciwei from './characters/ciwei/config.js?v=regen1';
 import { reset, step } from './physics.js?v=quills';
 import { drawWater, drawSplash } from './water.js';
 import './skyline.js';
