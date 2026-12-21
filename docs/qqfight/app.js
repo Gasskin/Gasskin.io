@@ -1,10 +1,11 @@
-import xiaoman from './characters/xiaoman/config.js?v=balance1';
-import moying from './characters/moying/config.js?v=balance1';
-import zhuren from './characters/zhuren/config.js?v=balance1';
-import erciyuan from './characters/erciyuan/config.js?v=balance1';
-import jiangjun from './characters/jiangjun/config.js?v=balance1';
-import laotou from './characters/laotou/config.js?v=balance1';
-import ciwei from './characters/ciwei/config.js?v=balance1';
+import xiaoman from './characters/xiaoman/config.js?v=tiers1';
+import moying from './characters/moying/config.js?v=tiers1';
+import zhuren from './characters/zhuren/config.js?v=tiers1';
+import erciyuan from './characters/erciyuan/config.js?v=tiers1';
+import jiangjun from './characters/jiangjun/config.js?v=tiers1';
+import laotou from './characters/laotou/config.js?v=tiers1';
+import ciwei from './characters/ciwei/config.js?v=tiers1';
+import { applyTier } from './tiers.js?v=tiers1';
 import { reset, step } from './physics.js?v=quills';
 import { drawWater, drawSplash } from './water.js';
 import './skyline.js';
@@ -19,7 +20,7 @@ const list = document.querySelector('#teams');
 const match = document.querySelector('.match');
 const controls = document.querySelector('#battle-controls');
 const result = document.querySelector('#result');
-const players = [xiaoman, moying, zhuren, erciyuan, jiangjun, laotou, ciwei];
+const players = [xiaoman, moying, zhuren, erciyuan, jiangjun, laotou, ciwei].map(applyTier);
 let selected = players[0];
 const teams = [[], []];
 const balls = [];
@@ -99,7 +100,7 @@ function selectPlayer(player) {
   profile.querySelector('h2').textContent = player.name;
   clear.hidden = !player.photo;
   for (const stat of profile.querySelectorAll('dd')) stat.textContent = player[stat.id].toFixed(1);
-  profile.querySelector('h3').textContent = [player.skillName || '普攻', player.role].filter(Boolean).join(' · ');
+  profile.querySelector('h3').textContent = [player.skillName || '普攻', player.role, player.tier + ' 档'].filter(Boolean).join(' · ');
   profile.querySelector('#skill').textContent = player.skillDescription ||
     '撞上敌人时造成 ' + player.attack.toFixed(1) + ' 点伤害。穿过队友时不会造成伤害。';
   for (const button of list.querySelectorAll('.add-player')) button.textContent = '＋ 加入' + player.name;
@@ -149,6 +150,7 @@ for (const player of players) {
   loadAvatar(player);
   const card = clone('player');
   card.dataset.id = player.id;
+  card.dataset.tier = player.tier;
   card.querySelector('strong').textContent = player.name;
   setAvatar(card, player);
   card.onclick = () => selectPlayer(player);

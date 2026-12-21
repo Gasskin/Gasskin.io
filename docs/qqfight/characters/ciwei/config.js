@@ -6,6 +6,7 @@ const shell = {
 };
 
 export default {
+  tier: 'B',
   id: 'ciwei', name: '刺猬', color: '#d89152',
   role: '反伤防守',
   shell,

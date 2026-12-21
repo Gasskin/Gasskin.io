@@ -1,12 +1,13 @@
 // node qqfight/Readme/balance.mjs [每组单挑局数]
 import { readdirSync } from 'node:fs';
 import { reset, step } from '../physics.js';
+import { applyTier } from '../tiers.js';
 
 const rounds = Number(process.argv[2] ?? 100);
 if (!Number.isSafeInteger(rounds) || rounds < 2 || rounds % 2) throw Error('局数应为正偶数');
 const players = [];
 for (const dir of readdirSync(new URL('../characters/', import.meta.url), { withFileTypes: true })) {
-  if (dir.isDirectory()) players.push((await import('../characters/' + dir.name + '/config.js')).default);
+  if (dir.isDirectory()) players.push(applyTier((await import('../characters/' + dir.name + '/config.js')).default));
 }
 const stats = new Map(players.map(p => [p, { 单挑: [], 双人组队: [] }]));
 const mean = values => values.reduce((a, b) => a + b, 0) / values.length;
@@ -91,7 +92,7 @@ console.table(players.map(p => {
   const kills = runs.filter(r => r.score === 1);
   const scores = stats.get(p);
   return {
-    角色: p.name, ...sustained(p),
+    角色: p.name, 档位: p.tier, ...sustained(p),
     移动靶击杀数: kills.length + '/' + rounds,
     等待首伤秒: fixed(mean(kills.map(r => r.first))),
     首伤至击杀秒: fixed(mean(kills.map(r => r.time - r.first))),

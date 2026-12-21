@@ -6,6 +6,7 @@ const burn = {
 };
 
 export default {
+  tier: 'B',
   id: 'erciyuan', name: '二次元', color: '#ff803d',
   role: '范围输出',
   burn,

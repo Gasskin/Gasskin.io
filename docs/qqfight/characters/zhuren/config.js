@@ -7,6 +7,7 @@ const candy = {
 };
 
 export default {
+  tier: 'B',
   id: 'zhuren', name: '主任', color: '#ffda49',
   role: '远程输出',
   candy,

@@ -7,6 +7,7 @@ const splash = {
 };
 
 export default {
+  tier: 'B',
   id: 'laotou', name: '老头', color: '#8ae5ff',
   role: '叠层消耗',
   splash,

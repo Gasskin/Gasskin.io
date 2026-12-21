@@ -7,6 +7,7 @@ const summon = {
 };
 
 export default {
+  tier: 'B',
   id: 'moying', name: '陌影', color: '#ff5575',
   role: '召唤消耗',
   summon,

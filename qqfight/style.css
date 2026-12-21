@@ -306,6 +306,20 @@ h2 { font-size: 21px; }
   border: 2px solid #424369;
   border-radius: 14px;
 }
+.player::before {
+  content: attr(data-tier);
+  position: absolute;
+  z-index: 1;
+  left: 4px;
+  top: 4px;
+  width: 19px;
+  border-radius: 6px;
+  font: 900 13px/19px Arial, sans-serif;
+  color: #171631;
+  background: #c4c2d8;
+}
+.player[data-tier="A"]::before { background: #ffda49; }
+.player[data-tier="B"]::before { background: #67e4eb; }
 .player[aria-pressed="true"] {
   border-color: #ffda49;
   color: #ffda49;

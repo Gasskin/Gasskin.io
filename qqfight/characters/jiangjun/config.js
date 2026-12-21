@@ -7,6 +7,7 @@ const water = {
 };
 
 export default {
+  tier: 'B',
   id: 'jiangjun', name: '将军', color: '#3c96ff',
   role: '控场辅助',
   water,

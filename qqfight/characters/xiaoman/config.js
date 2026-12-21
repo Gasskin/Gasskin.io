@@ -6,6 +6,7 @@ const bite = {
 };
 
 export default {
+  tier: 'B',
   id: 'xiaoman', name: '小满', color: '#30e4ea',
   role: '近战控制',
   bite,
