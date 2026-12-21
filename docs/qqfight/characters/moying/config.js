@@ -1,1 +1,7 @@
-export default { id: 'moying', name: '陌影', color: '#ff5575' };
+export default {
+  id: 'moying', name: '陌影', color: '#ff5575',
+  maxHp: 100,
+  attack: 10,
+  moveSpeed: 0.38, // 初始速度，每秒移动的擂台边长比例
+  collisionForce: 1, // 相对碰撞力度，越大越难被撞开
+};

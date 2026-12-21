@@ -5,45 +5,79 @@
   <meta name="color-scheme" content="dark">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>群友大乱斗</title>
-  <link rel="stylesheet" href="style.css">
-  <script type="module" src="app.js"></script>
+  <link rel="stylesheet" href="style.css?v=teams">
+  <script type="module" src="app.js?v=teams"></script>
 </head>
 <body>
   <canvas id="skyline" aria-hidden="true"></canvas>
   <main>
     <h1>群友<span>大乱斗</span></h1>
-    <div class="match">
-      <div class="team" id="left"></div>
+    <section id="setup" aria-label="对战分组">
+      <header>
+        <h2>对战分组</h2>
+        <span id="summary"></span>
+        <button id="add-team" type="button">＋ 添加队伍</button>
+      </header>
+      <div id="teams"></div>
+      <div class="controls">
+        <button id="start" class="primary" type="button">开始对战</button>
+      </div>
+    </section>
+    <div class="match" hidden>
+      <div class="side" id="left"></div>
       <div class="arena" role="img" aria-label="群友大乱斗擂台">
         <div class="floor">
           <div class="center" aria-hidden="true">VS</div>
           <div id="balls"></div>
+          <div id="result" role="status" hidden></div>
         </div>
       </div>
-      <div class="team" id="right"></div>
+      <div class="side" id="right"></div>
     </div>
-    <div class="controls">
-      <button id="play" type="button">开始对战</button>
+    <div class="controls" id="battle-controls" hidden>
+      <button id="edit" type="button">重新分组</button>
+      <button id="play" class="primary" type="button">暂停</button>
       <button id="reset" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 1 7"/></svg>
         重置
       </button>
     </div>
   </main>
-  <template id="player">
-    <section class="player">
-      <div class="portrait">
-        <div class="avatar"></div>
-        <b></b>
-      </div>
-      <h2></h2>
-      <button class="upload" type="button">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg>
-        <span>上传头像</span>
-      </button>
-      <input type="file" accept="image/*" hidden>
-      <button class="clear" type="button" hidden>恢复纯色</button>
+  <template id="team">
+    <section class="team">
+      <header>
+        <h3></h3>
+        <button class="delete-team" type="button">移除队伍</button>
+      </header>
+      <div class="members"></div>
+      <button class="add-player" type="button">＋ 添加队员</button>
     </section>
+  </template>
+  <template id="player">
+    <div class="player">
+      <div class="avatar"></div>
+      <div class="choice">
+        <select></select>
+        <div class="photos">
+          <button class="upload" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg>
+            <span>上传头像</span>
+          </button>
+          <input type="file" accept="image/*" hidden>
+          <button class="clear" type="button" hidden>恢复纯色</button>
+        </div>
+      </div>
+      <button class="remove" type="button">×</button>
+    </div>
+  </template>
+  <template id="health">
+    <div class="health">
+      <div class="avatar"></div>
+      <div class="stats">
+        <div class="detail"><strong></strong><span></span></div>
+        <progress></progress>
+      </div>
+    </div>
   </template>
 </body>
 </html>
