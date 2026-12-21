@@ -1,5 +1,5 @@
 const candy = {
-  interval: 0.25, // 秒
+  interval: 0.5, // 秒
   speed: 1.5, // 每秒移动的擂台宽度比例
   chocolateChance: 25, // 每次发射独立判定，单位 %
   chocolateDamagePercent: 600,

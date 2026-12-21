@@ -1,6 +1,6 @@
 import xiaoman from './characters/xiaoman/config.js?v=bite-15';
 import moying from './characters/moying/config.js?v=burn';
-import zhuren from './characters/zhuren/config.js?v=candy-025';
+import zhuren from './characters/zhuren/config.js?v=candy-050';
 import erciyuan from './characters/erciyuan/config.js?v=passive-25';
 import jiangjun from './characters/jiangjun/config.js';
 import laotou from './characters/laotou/config.js?v=splash8';
