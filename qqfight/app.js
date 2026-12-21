@@ -1,7 +1,7 @@
 import xiaoman from './characters/xiaoman/config.js?v=burn';
 import moying from './characters/moying/config.js?v=burn';
-import zhuren from './characters/zhuren/config.js?v=chocolate';
-import erciyuan from './characters/erciyuan/config.js?v=burn';
+import zhuren from './characters/zhuren/config.js?v=candy-025';
+import erciyuan from './characters/erciyuan/config.js?v=burn-23';
 import { reset, step } from './physics.js?v=chocolate';
 import './skyline.js';
 

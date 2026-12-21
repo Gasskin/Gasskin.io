@@ -1,5 +1,5 @@
 const burn = {
-  radius: 1.8, // 米，普通小球直径为 1 米
+  radius: 2.3, // 米，普通小球直径为 1 米
   interval: 0.5, // 秒
   damagePercent: 50,
 };
