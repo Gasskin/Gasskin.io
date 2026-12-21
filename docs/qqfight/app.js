@@ -100,7 +100,7 @@ function selectPlayer(player) {
   profile.querySelector('h2').textContent = player.name;
   clear.hidden = !player.photo;
   for (const stat of profile.querySelectorAll('dd')) stat.textContent = player[stat.id].toFixed(1);
-  profile.querySelector('h3').textContent = [player.skillName || '普攻', player.role, player.tier + ' 档'].filter(Boolean).join(' · ');
+  profile.querySelector('h3').textContent = [player.skillName || '普攻', player.role].filter(Boolean).join(' · ');
   profile.querySelector('#skill').textContent = player.skillDescription ||
     '撞上敌人时造成 ' + player.attack.toFixed(1) + ' 点伤害。穿过队友时不会造成伤害。';
   for (const button of list.querySelectorAll('.add-player')) button.textContent = '＋ 加入' + player.name;
@@ -150,7 +150,6 @@ for (const player of players) {
   loadAvatar(player);
   const card = clone('player');
   card.dataset.id = player.id;
-  card.dataset.tier = player.tier;
   card.querySelector('strong').textContent = player.name;
   setAvatar(card, player);
   card.onclick = () => selectPlayer(player);
