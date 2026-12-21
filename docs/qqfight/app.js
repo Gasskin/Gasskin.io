@@ -1,7 +1,7 @@
-import xiaoman from './characters/xiaoman/config.js?v=roster';
+import xiaoman from './characters/xiaoman/config.js?v=bite';
 import moying from './characters/moying/config.js?v=roster';
 import zhuren from './characters/zhuren/config.js';
-import { reset, step } from './physics.js?v=random-start';
+import { reset, step } from './physics.js?v=bite';
 import './skyline.js';
 
 const start = document.querySelector('#start');
@@ -89,9 +89,9 @@ function selectPlayer(player) {
   for (const card of roster.children) card.setAttribute('aria-pressed', card.dataset.id === player.id);
   profile.querySelector('h2').textContent = player.name;
   clear.hidden = !player.photo;
-  for (const stat of profile.querySelectorAll('dd')) stat.textContent = player[stat.id];
+  for (const stat of profile.querySelectorAll('dd')) stat.textContent = player[stat.id].toFixed(1);
   profile.querySelector('#skill').textContent = player.skillDescription ||
-    '基础碰撞：每次撞到敌方造成 ' + player.attack + ' 点伤害，可穿过队友。';
+    '基础碰撞：每次撞到敌方造成 ' + player.attack.toFixed(1) + ' 点伤害，可穿过队友。';
   for (const button of list.querySelectorAll('.add-player')) button.textContent = '＋ 加入' + player.name;
 }
 
@@ -241,11 +241,14 @@ let elapsed = 0;
 const dt = 1 / 120;
 
 function draw() {
-  for (const { el, x, y, radius, hp, bar, amount } of balls) {
+  for (const { el, x, y, radius, hp, bar, amount, biting, heldBy } of balls) {
+    const status = biting ? '撕咬' : heldBy ? '被咬住' : '';
+    if (status !== el.dataset.status) el.dataset.status = status;
     if (bar.value !== hp) {
       if (hp < bar.value) el.animate([{ filter: 'brightness(2)' }, { filter: 'none' }], 180);
+      if (hp > bar.value && biting) el.animate([{ filter: 'drop-shadow(0 0 10px #57ff94)' }, { filter: 'none' }], 180);
       bar.value = hp;
-      amount.textContent = hp + ' / ' + bar.max;
+      amount.textContent = hp.toFixed(1) + ' / ' + bar.max.toFixed(1);
       el.hidden = hp === 0;
     }
     if (!hp) continue;

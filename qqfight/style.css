@@ -118,6 +118,21 @@ h1::after { transform: scaleX(-1); }
   box-shadow: 0 0 0 2px #110f2f, 0 0 0 5px var(--team), 0 0 24px color-mix(in srgb, var(--team) 55%, transparent);
   will-change: transform;
 }
+.ball:not([data-status=""])::before {
+  content: attr(data-status);
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translate(-50%, -35%);
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: #2e1124;
+  color: #ff97ad;
+  white-space: nowrap;
+  font-weight: 800;
+  font-size: clamp(10px, calc(var(--size) * .02), 14px);
+}
+.ball[data-status="撕咬"]::before { color: #ffda49; }
 .ball[data-slot]::after {
   content: attr(data-slot);
   position: absolute;

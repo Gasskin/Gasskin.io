@@ -1,3 +1,5 @@
+import { resetCombat, resolveContacts, advanceBites } from './combat.js';
+
 // 以擂台对边间距为 1，八条边的外法线每隔 45°，内切圆半径为 0.5。
 const walls = Array.from({ length: 8 }, (_, i) => {
   const angle = i * Math.PI / 4;
@@ -5,6 +7,7 @@ const walls = Array.from({ length: 8 }, (_, i) => {
 });
 
 export function reset(balls) {
+  resetCombat(balls);
   const count = balls.length;
   const radius = Math.min(0.064, 0.26 * Math.sin(Math.PI / count));
   balls.forEach((ball, i) => {
@@ -12,7 +15,6 @@ export function reset(balls) {
     const direction = Math.random() * Math.PI * 2;
     Object.assign(ball, {
       radius,
-      hp: ball.maxHp,
       contacts: new Set(),
       x: 0.5 - 0.32 * Math.cos(angle),
       y: 0.5 - 0.32 * Math.sin(angle),
@@ -23,9 +25,12 @@ export function reset(balls) {
 }
 
 function reflect(ball) {
+  const bite = ball.biting;
   for (const { nx, ny } of walls) {
     const distance = (ball.x - 0.5) * nx + (ball.y - 0.5) * ny;
-    const overlap = distance + ball.radius - 0.5;
+    // 咬住期间两球作为整体反弹，离墙更近的球先接触边界。
+    const extra = bite ? Math.max(0, bite.dx * nx + bite.dy * ny) : 0;
+    const overlap = distance + ball.radius + extra - 0.5;
     if (overlap <= 0) continue;
     ball.x -= overlap * nx;
     ball.y -= overlap * ny;
@@ -35,20 +40,30 @@ function reflect(ball) {
       ball.vy -= 2 * outward * ny;
     }
   }
+  if (bite) {
+    bite.target.x = ball.x + bite.dx;
+    bite.target.y = ball.y + bite.dy;
+  }
 }
 
 export function step(balls, dt) {
   for (const ball of balls) {
-    if (ball.hp <= 0) continue;
+    if (ball.hp <= 0 || ball.heldBy) continue;
     ball.x += ball.vx * dt;
     ball.y += ball.vy * dt;
     reflect(ball);
   }
+  // 已经跟随完本步的目标才推进撕咬计时。本步新触发的技能从下一步开始计时。
+  advanceBites(balls, dt);
+  const actions = [];
   for (let i = 0; i < balls.length; i++) {
     const a = balls[i];
     for (let j = i + 1; a.hp > 0 && j < balls.length; j++) {
       const b = balls[j];
       if (a.team === b.team || b.hp <= 0) continue;
+      const bodyA = a.heldBy || a;
+      const bodyB = b.heldBy || b;
+      if (bodyA === bodyB) continue;
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const distance = Math.hypot(dx, dy);
@@ -63,25 +78,24 @@ export function step(balls, dt) {
       const ny = distance ? dy / distance : 0;
       const shareA = b.collisionForce / (a.collisionForce + b.collisionForce);
       const shareB = 1 - shareA;
-      a.x -= nx * overlap * shareA;
-      a.y -= ny * overlap * shareA;
-      b.x += nx * overlap * shareB;
-      b.y += ny * overlap * shareB;
-      const speed = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+      bodyA.x -= nx * overlap * shareA;
+      bodyA.y -= ny * overlap * shareA;
+      bodyB.x += nx * overlap * shareB;
+      bodyB.y += ny * overlap * shareB;
+      const speed = (bodyA.vx - bodyB.vx) * nx + (bodyA.vy - bodyB.vy) * ny;
       if (speed > 0) {
-        a.vx -= 2 * shareA * speed * nx;
-        a.vy -= 2 * shareA * speed * ny;
-        b.vx += 2 * shareB * speed * nx;
-        b.vy += 2 * shareB * speed * ny;
-        // 同一次接触只结算一次，分开后再次碰撞才扣血。
+        bodyA.vx -= 2 * shareA * speed * nx;
+        bodyA.vy -= 2 * shareA * speed * ny;
+        bodyB.vx += 2 * shareB * speed * nx;
+        bodyB.vy += 2 * shareB * speed * ny;
         if (!a.contacts.has(j)) {
           a.contacts.add(j);
-          a.hp = Math.max(0, a.hp - b.attack);
-          b.hp = Math.max(0, b.hp - a.attack);
+          actions.push({ owner: a, target: b }, { owner: b, target: a });
         }
       }
-      reflect(a);
-      reflect(b);
+      reflect(bodyA);
+      reflect(bodyB);
     }
   }
+  if (actions.length) resolveContacts(actions);
 }
