@@ -1,4 +1,4 @@
-import { resetCombat, resolveContacts, advanceBites } from './combat.js';
+import { resetCombat, resolveContacts, advanceBites, advanceSkills } from './combat.js?v=assist';
 
 // 以擂台对边间距为 1，八条边的外法线每隔 45°，内切圆半径为 0.5。
 const walls = Array.from({ length: 8 }, (_, i) => {
@@ -7,6 +7,7 @@ const walls = Array.from({ length: 8 }, (_, i) => {
 });
 
 export function reset(balls) {
+  while (balls.at(-1)?.id === 'yingyan') balls.pop();
   resetCombat(balls);
   const count = balls.length;
   const radius = Math.min(0.064, 0.26 * Math.sin(Math.PI / count));
@@ -15,7 +16,7 @@ export function reset(balls) {
     const direction = Math.random() * Math.PI * 2;
     Object.assign(ball, {
       radius,
-      contacts: new Set(),
+      contacts: new WeakSet(),
       x: 0.5 - 0.32 * Math.cos(angle),
       y: 0.5 - 0.32 * Math.sin(angle),
       vx: ball.moveSpeed * Math.cos(direction),
@@ -54,6 +55,7 @@ export function step(balls, dt) {
     reflect(ball);
   }
   // 已经跟随完本步的目标才推进撕咬计时。本步新触发的技能从下一步开始计时。
+  advanceSkills(balls, dt);
   advanceBites(balls, dt);
   const actions = [];
   for (let i = 0; i < balls.length; i++) {
@@ -69,7 +71,7 @@ export function step(balls, dt) {
       const distance = Math.hypot(dx, dy);
       const overlap = a.radius + b.radius - distance;
       if (overlap <= 0) {
-        a.contacts.delete(j);
+        a.contacts.delete(b);
         continue;
       }
 
@@ -88,8 +90,8 @@ export function step(balls, dt) {
         bodyA.vy -= 2 * shareA * speed * ny;
         bodyB.vx += 2 * shareB * speed * nx;
         bodyB.vy += 2 * shareB * speed * ny;
-        if (!a.contacts.has(j)) {
-          a.contacts.add(j);
+        if (!a.contacts.has(b)) {
+          a.contacts.add(b);
           actions.push({ owner: a, target: b }, { owner: b, target: a });
         }
       }

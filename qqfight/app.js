@@ -1,7 +1,7 @@
 import xiaoman from './characters/xiaoman/config.js?v=bite';
-import moying from './characters/moying/config.js?v=roster';
-import zhuren from './characters/zhuren/config.js';
-import { reset, step } from './physics.js?v=bite';
+import moying from './characters/moying/config.js?v=assist';
+import zhuren from './characters/zhuren/config.js?v=assist';
+import { reset, step } from './physics.js?v=assist';
 import './skyline.js';
 
 const start = document.querySelector('#start');
@@ -18,6 +18,8 @@ const players = [xiaoman, moying, zhuren];
 let selected = players[0];
 const teams = [[], []];
 const balls = [];
+const panels = [];
+const candies = document.querySelector('#candies');
 const teamColors = ['#30e4ea', '#ff5575', '#ffda49', '#9c8aff', '#63e8a3', '#ff945a'];
 
 function clone(id) {
@@ -26,7 +28,7 @@ function clone(id) {
 
 function setAvatar(el, player) {
   el.style.setProperty('--color', player.color);
-  el.style.setProperty('--photo', 'var(--avatar-' + player.id + ', none)');
+  el.style.setProperty('--photo', player.avatar ? `url("${player.avatar}")` : 'var(--avatar-' + player.id + ', none)');
 }
 
 // 所有头像共用同一图片；网页上传优先，目录图片不可用时沿用纯色。
@@ -198,36 +200,44 @@ document.querySelector('#add-team').onclick = () => {
   list.lastElementChild.scrollIntoView({ block: 'nearest' });
 };
 
+function mountBall(ball) {
+  const panel = panels[ball.team];
+  const row = clone('health');
+  const el = document.createElement('div');
+  el.className = 'ball';
+  el.style.setProperty('--team', panel.style.getPropertyValue('--team'));
+  const name = ball.slot ? ball.name + ' #' + ball.slot : ball.name;
+  if (ball.slot) el.dataset.slot = ball.slot;
+  el.title = '第' + (ball.team + 1) + '队 · ' + name;
+  el.style.width = ball.radius * 200 + '%';
+  setAvatar(el, ball);
+  setAvatar(row, ball);
+  document.querySelector('#balls').append(el);
+  row.querySelector('strong').textContent = name;
+  const bar = row.querySelector('progress');
+  bar.setAttribute('aria-label', el.title + '血量');
+  bar.max = ball.maxHp;
+  panel.querySelector('.members').append(row);
+  Object.assign(ball, { el, row, bar, amount: row.querySelector('span') });
+}
+
 start.onclick = () => {
   if (!canStart()) return;
   setup.hidden = true;
   match.hidden = controls.hidden = false;
   balls.length = 0;
+  panels.length = 0;
   document.querySelector('#balls').replaceChildren();
   for (const side of match.querySelectorAll('.side')) side.replaceChildren();
   teams.forEach((members, i) => {
     const panel = teamPanel(i);
+    panels.push(panel);
     panel.querySelector('.delete-team').remove();
     panel.querySelector('.add-player').remove();
     document.querySelector(i % 2 ? '#right' : '#left').append(panel);
     members.forEach((player, j) => {
-      const row = clone('health');
-      const el = document.createElement('div');
-      el.className = 'ball';
-      el.style.setProperty('--team', panel.style.getPropertyValue('--team'));
       const repeated = members.indexOf(player) !== members.lastIndexOf(player);
-      const name = repeated ? player.name + ' #' + (j + 1) : player.name;
-      if (repeated) el.dataset.slot = j + 1;
-      el.title = '第' + (i + 1) + '队 · ' + name;
-      setAvatar(el, player);
-      setAvatar(row, player);
-      document.querySelector('#balls').append(el);
-      row.querySelector('strong').textContent = name;
-      const bar = row.querySelector('progress');
-      bar.setAttribute('aria-label', el.title + '血量');
-      bar.max = player.maxHp;
-      panel.querySelector('.members').append(row);
-      balls.push({ ...player, el, bar, amount: row.querySelector('span'), team: i });
+      balls.push({ ...player, team: i, slot: repeated ? j + 1 : null });
     });
   });
   restart();
@@ -241,7 +251,25 @@ let elapsed = 0;
 const dt = 1 / 120;
 
 function draw() {
-  for (const { el, x, y, radius, hp, bar, amount, biting, heldBy } of balls) {
+  let count = 0;
+  for (let i = 0; i < balls.length; i++) {
+    const ball = balls[i];
+    if (ball.id === 'yingyan' && !ball.hp) {
+      ball.el?.remove();
+      ball.row?.remove();
+      balls.splice(i--, 1);
+      continue;
+    }
+    if (!ball.el) mountBall(ball);
+    if (ball.shots) {
+      for (const shot of ball.shots) {
+        const candy = candies.children[count++] || candies.appendChild(document.createElement('i'));
+        candy.style.left = shot.x * 100 + '%';
+        candy.style.top = shot.y * 100 + '%';
+        candy.style.setProperty('--team', ball.el.style.getPropertyValue('--team'));
+      }
+    }
+    const { el, x, y, radius, hp, bar, amount, biting, heldBy } = ball;
     const status = biting ? '撕咬' : heldBy ? '被咬住' : '';
     if (status !== el.dataset.status) el.dataset.status = status;
     if (bar.value !== hp) {
@@ -255,6 +283,7 @@ function draw() {
     const scale = 100 / (2 * radius);
     el.style.transform = 'translate(' + (x * scale - 50) + '%, ' + (y * scale - 50) + '%)';
   }
+  while (candies.childElementCount > count) candies.lastElementChild.remove();
 }
 
 function tick(now) {
@@ -268,6 +297,7 @@ function tick(now) {
   const survivor = balls.find(ball => ball.hp > 0);
   if (!survivor || !balls.some(ball => ball.hp > 0 && ball.team !== survivor.team)) {
     setRunning(false);
+    candies.replaceChildren();
     result.textContent = survivor ? '第 ' + (survivor.team + 1) + ' 队获胜' : '平局';
     result.hidden = false;
     play.textContent = '再来一局';
@@ -281,10 +311,13 @@ function restart() {
   result.hidden = true;
   elapsed = 0;
   play.textContent = '开始对战';
-  reset(balls);
   for (const ball of balls) {
-    ball.el.style.width = ball.radius * 200 + '%';
+    if (ball.id === 'yingyan') {
+      ball.el.remove();
+      ball.row.remove();
+    }
   }
+  reset(balls);
   draw();
 }
 

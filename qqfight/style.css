@@ -145,6 +145,27 @@ h1::after { transform: scaleX(-1); }
   min-width: 18px;
   text-align: center;
 }
+#candies i {
+  position: absolute;
+  transform: translate(-50%, -50%) rotate(-30deg);
+  width: clamp(15px, calc(var(--size) * .032), 26px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid white;
+  background: repeating-linear-gradient(60deg, #ff387e 0 4px, #fff5d2 4px 8px);
+  box-shadow: 0 0 12px 2px var(--team);
+}
+#candies i::before, #candies i::after {
+  content: "";
+  position: absolute;
+  top: 4%;
+  height: 92%;
+  width: 58%;
+  background: var(--team);
+  clip-path: polygon(0 0, 100% 50%, 0 100%, 15% 50%);
+}
+#candies i::before { right: 100%; }
+#candies i::after { left: 100%; transform: scaleX(-1); }
 #result {
   position: absolute;
   inset: 0;

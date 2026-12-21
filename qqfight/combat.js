@@ -10,6 +10,11 @@ export function resetCombat(balls) {
     ball.hp = ball.maxHp;
     ball.biting = null;
     ball.heldBy = null;
+    ball.skillTime = 0;
+    if (ball.candy) {
+      ball.locked = null;
+      ball.shots = [];
+    }
   });
 }
 
@@ -27,16 +32,17 @@ function release(owner) {
   owner.biting = null;
 }
 
-function trigger(owner, target) {
-  if (!owner.hp || !target.hp || owner.biting || owner.heldBy) return;
-  if (!owner.bite) {
-    damage(target, owner.attack);
-    if (!target.hp) {
-      if (target.biting) release(target);
-      if (target.heldBy) release(target.heldBy);
-    }
-    return;
+function strike(owner, target) {
+  damage(target, owner.attack);
+  if (!target.hp) {
+    if (target.biting) release(target);
+    if (target.heldBy) release(target.heldBy);
   }
+}
+
+function trigger(owner, target) {
+  if (!owner.hp || !target.hp || owner.biting || owner.heldBy || owner.summon || owner.candy) return;
+  if (!owner.bite) return strike(owner, target);
   if (target.heldBy || target.biting) return;
   owner.biting = {
     target, elapsed: 0, hits: 0,
@@ -66,5 +72,82 @@ export function advanceBites(balls, dt) {
       state.hits++;
     }
     if (!owner.hp || !target.hp || state.hits >= hits) release(owner);
+  }
+}
+
+function summonBird(owner) {
+  const { inheritPercent, avatars } = owner.summon;
+  const inherit = value => Math.round(value * inheritPercent / 10) / 10;
+  const maxHp = inherit(owner.maxHp);
+  const moveSpeed = inherit(owner.moveSpeed);
+  const angle = Math.random() * 2 * Math.PI;
+  const radius = owner.radius * 0.65;
+  // 朝场地中心一侧出现，避免在八边形边界外出生。
+  const towardCenter = Math.atan2(0.5 - owner.y, 0.5 - owner.x);
+  return {
+    id: 'yingyan', name: '莺燕', color: owner.color, team: owner.team,
+    avatar: 'characters/' + owner.id + '/' + avatars[Math.floor(Math.random() * avatars.length)],
+    maxHp, hp: maxHp, attack: inherit(owner.attack), moveSpeed,
+    collisionForce: inherit(owner.collisionForce), skillPriority: Math.random(),
+    radius, contacts: new WeakSet(),
+    x: owner.x + (owner.radius + radius) * Math.cos(towardCenter),
+    y: owner.y + (owner.radius + radius) * Math.sin(towardCenter),
+    vx: moveSpeed * Math.cos(angle), vy: moveSpeed * Math.sin(angle),
+  };
+}
+
+function fireCandy(owner, balls) {
+  if (!owner.locked?.hp) {
+    let nearest = Infinity;
+    owner.locked = null;
+    for (const enemy of balls) {
+      if (!enemy.hp || enemy.team === owner.team) continue;
+      const distance = Math.hypot(enemy.x - owner.x, enemy.y - owner.y);
+      if (distance < nearest) {
+        owner.locked = enemy;
+        nearest = distance;
+      }
+    }
+  }
+  if (owner.locked) owner.shots.push({ x: owner.x, y: owner.y, target: owner.locked });
+}
+
+// 糖果只追踪发射时锁定的目标，不参与小球碰撞或反弹。
+function advanceCandy(owner, dt) {
+  const travel = owner.candy.speed * dt;
+  for (let i = owner.shots.length - 1; i >= 0; i--) {
+    const shot = owner.shots[i];
+    const target = shot.target;
+    const dx = target.x - shot.x;
+    const dy = target.y - shot.y;
+    const distance = Math.hypot(dx, dy);
+    if (!target.hp || distance <= target.radius + travel) {
+      if (target.hp) strike(owner, target);
+      owner.shots.splice(i, 1);
+    } else {
+      shot.x += travel * dx / distance;
+      shot.y += travel * dy / distance;
+    }
+  }
+}
+
+export function advanceSkills(balls, dt) {
+  const ready = [];
+  for (const owner of balls) {
+    const skill = owner.summon || owner.candy;
+    if (!skill) continue;
+    if (owner.candy) advanceCandy(owner, dt);
+    if (!owner.hp || owner.heldBy) continue;
+    owner.skillTime += dt;
+    if (owner.skillTime + 1e-9 >= skill.interval) {
+      owner.skillTime -= skill.interval;
+      ready.push(owner);
+    }
+  }
+  ready.sort((a, b) => b.skillPriority - a.skillPriority);
+  for (const owner of ready) {
+    if (!owner.hp) continue;
+    if (owner.summon) balls.push(summonBird(owner));
+    else fireCandy(owner, balls);
   }
 }
