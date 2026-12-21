@@ -1,4 +1,4 @@
-import { resetCombat, resolveContacts, advanceBites, advanceSkills } from './combat.js?v=bird-limit';
+import { resetCombat, resolveContacts, advanceBites, advanceSkills } from './combat.js?v=burn';
 
 // 以擂台对边间距为 1，八条边的外法线每隔 45°，内切圆半径为 0.5。
 const walls = Array.from({ length: 8 }, (_, i) => {
@@ -14,6 +14,8 @@ export function reset(balls) {
   balls.forEach((ball, i) => {
     const angle = 0.58 + i * Math.PI * 2 / count;
     const direction = Math.random() * Math.PI * 2;
+    // 普通小球直径为 1 米，火圈和碰撞判定共用同一比例。
+    if (ball.burn) ball.burnRadius = 2 * radius * ball.burn.radius;
     Object.assign(ball, {
       radius,
       contacts: new WeakSet(),

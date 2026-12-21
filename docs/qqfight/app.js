@@ -1,7 +1,8 @@
-import xiaoman from './characters/xiaoman/config.js?v=bite';
-import moying from './characters/moying/config.js?v=bird-limit';
-import zhuren from './characters/zhuren/config.js?v=assist';
-import { reset, step } from './physics.js?v=bird-limit';
+import xiaoman from './characters/xiaoman/config.js?v=burn';
+import moying from './characters/moying/config.js?v=burn';
+import zhuren from './characters/zhuren/config.js?v=burn';
+import erciyuan from './characters/erciyuan/config.js?v=burn';
+import { reset, step } from './physics.js?v=burn';
 import './skyline.js';
 
 const start = document.querySelector('#start');
@@ -14,7 +15,7 @@ const list = document.querySelector('#teams');
 const match = document.querySelector('.match');
 const controls = document.querySelector('#battle-controls');
 const result = document.querySelector('#result');
-const players = [xiaoman, moying, zhuren];
+const players = [xiaoman, moying, zhuren, erciyuan];
 let selected = players[0];
 const teams = [[], []];
 const balls = [];
@@ -92,8 +93,9 @@ function selectPlayer(player) {
   profile.querySelector('h2').textContent = player.name;
   clear.hidden = !player.photo;
   for (const stat of profile.querySelectorAll('dd')) stat.textContent = player[stat.id].toFixed(1);
+  profile.querySelector('h3').textContent = player.skillName || '普攻';
   profile.querySelector('#skill').textContent = player.skillDescription ||
-    '基础碰撞：每次撞到敌方造成 ' + player.attack.toFixed(1) + ' 点伤害，可穿过队友。';
+    '撞上敌人时造成 ' + player.attack.toFixed(1) + ' 点伤害。穿过队友时不会造成伤害。';
   for (const button of list.querySelectorAll('.add-player')) button.textContent = '＋ 加入' + player.name;
 }
 
@@ -212,6 +214,13 @@ function mountBall(ball) {
   el.style.width = ball.radius * 200 + '%';
   setAvatar(el, ball);
   setAvatar(row, ball);
+  if (ball.burn) {
+    const aura = document.createElement('div');
+    aura.className = 'burn';
+    aura.style.width = ball.burnRadius * 200 + '%';
+    document.querySelector('#balls').prepend(aura);
+    ball.aura = aura;
+  }
   document.querySelector('#balls').append(el);
   row.querySelector('strong').textContent = name;
   const bar = row.querySelector('progress');
@@ -270,6 +279,12 @@ function draw() {
       }
     }
     const { el, x, y, radius, hp, bar, amount, biting, heldBy } = ball;
+    if (ball.aura) {
+      ball.aura.hidden = !hp || !!heldBy;
+      ball.aura.style.left = x * 100 + '%';
+      ball.aura.style.top = y * 100 + '%';
+      ball.aura.style.setProperty('--phase', ball.skillTime / ball.burn.interval);
+    }
     const status = biting ? '撕咬' : heldBy ? '被咬住' : '';
     if (status !== el.dataset.status) el.dataset.status = status;
     if (bar.value !== hp) {

@@ -1,0 +1,16 @@
+const burn = {
+  radius: 1.8, // 米，普通小球直径为 1 米
+  interval: 0.5, // 秒
+  damagePercent: 50,
+};
+
+export default {
+  id: 'erciyuan', name: '二次元', color: '#ff803d',
+  burn,
+  skillName: '燃烧领域',
+  skillDescription: `周身燃起半径 ${burn.radius} 米的火圈，随自身移动。每 ${burn.interval} 秒对触及火圈的所有敌人造成相当于自身攻击力 ${burn.damagePercent}% 的伤害。普通小球的直径为 1 米。`,
+  maxHp: 100,
+  attack: 10,
+  moveSpeed: 0.5,
+  collisionForce: 1,
+};

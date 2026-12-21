@@ -32,8 +32,8 @@ function release(owner) {
   owner.biting = null;
 }
 
-function strike(owner, target) {
-  damage(target, owner.attack);
+function strike(owner, target, percent) {
+  damage(target, owner.attack, percent);
   if (!target.hp) {
     if (target.biting) release(target);
     if (target.heldBy) release(target.heldBy);
@@ -41,7 +41,7 @@ function strike(owner, target) {
 }
 
 function trigger(owner, target) {
-  if (!owner.hp || !target.hp || owner.biting || owner.heldBy || owner.summon || owner.candy) return;
+  if (!owner.hp || !target.hp || owner.biting || owner.heldBy || owner.summon || owner.candy || owner.burn) return;
   if (!owner.bite) return strike(owner, target);
   if (target.heldBy || target.biting) return;
   owner.biting = {
@@ -134,7 +134,7 @@ function advanceCandy(owner, dt) {
 export function advanceSkills(balls, dt) {
   const ready = [];
   for (const owner of balls) {
-    const skill = owner.summon || owner.candy;
+    const skill = owner.summon || owner.candy || owner.burn;
     if (!skill) continue;
     if (owner.candy) advanceCandy(owner, dt);
     if (!owner.hp || owner.heldBy) continue;
@@ -150,6 +150,14 @@ export function advanceSkills(balls, dt) {
     if (owner.summon) {
       const active = balls.filter(ball => ball.summoner === owner && ball.hp > 0).length;
       if (active < owner.summon.maxActive) balls.push(summonBird(owner));
+    } else if (owner.burn) {
+      for (const enemy of balls) {
+        if (!enemy.hp || enemy.team === owner.team) continue;
+        // 敌方球体与火圈相交即命中，莺燕按自身较小的半径计算。
+        if (Math.hypot(enemy.x - owner.x, enemy.y - owner.y) <= owner.burnRadius + enemy.radius + 1e-9) {
+          strike(owner, enemy, owner.burn.damagePercent);
+        }
+      }
     } else fireCandy(owner, balls);
   }
 }

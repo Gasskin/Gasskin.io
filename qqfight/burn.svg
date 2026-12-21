@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <defs>
+    <linearGradient id="heat" x1="0" y1="0" x2=".35" y2="1">
+      <stop stop-color="#fff59a"/>
+      <stop offset=".42" stop-color="#ff9314"/>
+      <stop offset="1" stop-color="#ff3500" stop-opacity=".35"/>
+    </linearGradient>
+    <g id="flame">
+      <path fill="url(#heat)" d="M48 19Q92 -8 138 12C109 9 145 27 160 30Q135 31 122 18C113 10 89 15 112 29Q91 26 85 19C71 8 64 27 87 37Q60 36 63 20Q57 16 48 19Z"/>
+      <path fill="#fff6a3" d="M64 12Q96 0 114 8Q87 7 95 15Q81 8 64 12M128 16Q139 24 147 26Q132 24 128 16"/>
+      <path fill="#ffbc38" d="M98 36Q106 35 111 39Q102 41 98 36M118 28Q124 29 125 34Q120 34 118 28M54 26Q57 29 55 34Q51 31 54 26"/>
+    </g>
+  </defs>
+  <use href="#flame"/>
+  <use href="#flame" transform="rotate(90 100 100)"/>
+  <use href="#flame" transform="rotate(180 100 100)"/>
+  <use href="#flame" transform="rotate(270 100 100)"/>
+</svg>
