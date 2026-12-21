@@ -1,14 +1,19 @@
-import xiaoman from './characters/xiaoman/config.js?v=octagon';
-import moying from './characters/moying/config.js?v=octagon';
+import xiaoman from './characters/xiaoman/config.js?v=roster';
+import moying from './characters/moying/config.js?v=roster';
 import { reset, step } from './physics.js?v=octagon';
 import './skyline.js';
 
 const play = document.querySelector('#play');
+const speed = document.querySelector('#speed');
 const setup = document.querySelector('#setup');
+const roster = document.querySelector('#players');
+const profile = document.querySelector('#profile');
+const list = document.querySelector('#teams');
 const match = document.querySelector('.match');
 const controls = document.querySelector('#battle-controls');
 const result = document.querySelector('#result');
 const players = [xiaoman, moying];
+let selected = players[0];
 const teams = [[xiaoman], [moying]];
 const balls = [];
 const teamColors = ['#30e4ea', '#ff5575', '#ffda49', '#9c8aff', '#63e8a3', '#ff945a'];
@@ -17,58 +22,126 @@ function clone(id) {
   return document.getElementById(id).content.firstElementChild.cloneNode(true);
 }
 
-for (const player of players) {
-  try { player.photo = localStorage.getItem('qqfight:avatar:' + player.id); } catch { /* Storage may be disabled. */ }
-}
-
 function setAvatar(el, player) {
-  const photo = player.photo || (player.avatar && 'characters/' + player.id + '/' + encodeURIComponent(player.avatar));
   el.style.setProperty('--color', player.color);
-  el.style.setProperty('--photo', photo ? 'url("' + photo + '")' : 'none');
+  el.style.setProperty('--photo', 'var(--avatar-' + player.id + ', none)');
 }
 
-function bindAvatar(card, player) {
-  setAvatar(card, player);
-  const input = card.querySelector('input');
-  const upload = card.querySelector('.upload');
-  const clear = card.querySelector('.clear');
-  const key = 'qqfight:avatar:' + player.id;
+// 所有头像共用同一图片；网页上传优先，目录图片不可用时沿用纯色。
+async function loadAvatar(player) {
+  const property = '--avatar-' + player.id;
+  if (player.photo) {
+    document.documentElement.style.setProperty(property, 'url("' + player.photo + '")');
+    return;
+  }
+  document.documentElement.style.removeProperty(property);
+  for (const ext of ['jpg', 'png']) {
+    const image = new Image();
+    image.src = 'characters/' + player.id + '/avatar.' + ext;
+    try { await image.decode(); } catch { continue; }
+    if (!player.photo) document.documentElement.style.setProperty(property, 'url("' + image.src + '")');
+    return;
+  }
+}
+
+const input = profile.querySelector('input');
+const upload = profile.querySelector('.upload');
+const clear = profile.querySelector('.clear');
+upload.onclick = () => input.click();
+clear.onclick = () => {
+  selected.photo = null;
+  loadAvatar(selected);
+  clear.hidden = true;
+  try { localStorage.removeItem('qqfight:avatar:' + selected.id); } catch { /* Session only. */ }
+};
+input.onchange = async () => {
+  const player = selected;
+  const file = input.files[0];
+  if (!file) return;
+  input.value = '';
+  upload.disabled = true;
+  try {
+    const image = await createImageBitmap(file);
+    const side = Math.min(image.width, image.height);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 256;
+    canvas.getContext('2d').drawImage(image, (image.width - side) / 2, (image.height - side) / 2,
+      side, side, 0, 0, 256, 256);
+    image.close();
+    const photo = canvas.toDataURL('image/webp', 0.9);
+    player.photo = photo;
+    loadAvatar(player);
+    if (player === selected) clear.hidden = false;
+    try { localStorage.setItem('qqfight:avatar:' + player.id, photo); } catch {
+      alert('浏览器无法保存头像，本次替换仅在当前页面有效。');
+    }
+  } catch {
+    alert('无法读取这张图片，请换一张图片重试。');
+  } finally {
+    upload.disabled = false;
+  }
+};
+
+function selectPlayer(player) {
+  selected = player;
+  for (const card of roster.children) card.setAttribute('aria-pressed', card.dataset.id === player.id);
+  profile.querySelector('h2').textContent = player.name;
   clear.hidden = !player.photo;
-  const label = player.photo || player.avatar ? '更换头像' : '上传头像';
-  upload.querySelector('span').textContent = label;
-  upload.setAttribute('aria-label', '为' + player.name + label);
-  clear.setAttribute('aria-label', '为' + player.name + '恢复默认头像');
-  upload.onclick = () => input.click();
-  clear.onclick = () => {
-    player.photo = null;
-    renderSetup();
-    try { localStorage.removeItem(key); } catch { /* Session only. */ }
+  for (const stat of profile.querySelectorAll('dd')) stat.textContent = player[stat.id];
+  profile.querySelector('#skill').textContent = player.skillDescription ||
+    '基础碰撞：每次撞到敌方造成 ' + player.attack + ' 点伤害，可穿过队友。';
+  for (const button of list.querySelectorAll('.add-player')) button.textContent = '＋ 加入' + player.name;
+}
+
+function addMember(index, player) {
+  teams[index].push(player);
+  renderTeams();
+}
+
+// 用同一套指针事件处理鼠标和触屏，轻点时保留按钮原本的点击行为。
+function startDrag(event, player) {
+  if (event.button !== 0 || !event.isPrimary) return;
+  const card = event.currentTarget;
+  card.setPointerCapture(event.pointerId);
+  let ghost, target;
+  card.onpointermove = move => {
+    if (move.pointerId !== event.pointerId) return;
+    if (!ghost) {
+      if (Math.hypot(move.clientX - event.clientX, move.clientY - event.clientY) < 6) return;
+      selectPlayer(player);
+      ghost = document.createElement('div');
+      ghost.className = 'avatar drag-avatar';
+      setAvatar(ghost, player);
+      document.body.append(ghost);
+    }
+    ghost.style.left = move.clientX + 'px';
+    ghost.style.top = move.clientY + 'px';
+    target?.classList.remove('drop-target');
+    target = document.elementFromPoint(move.clientX, move.clientY)?.closest('#teams .team');
+    target?.classList.add('drop-target');
   };
-  input.onchange = async () => {
-    const file = input.files[0];
-    if (!file) return;
-    input.value = '';
-    upload.disabled = true;
-    try {
-      const image = await createImageBitmap(file);
-      const side = Math.min(image.width, image.height);
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 256;
-      canvas.getContext('2d').drawImage(image, (image.width - side) / 2, (image.height - side) / 2,
-        side, side, 0, 0, 256, 256);
-      image.close();
-      const photo = canvas.toDataURL('image/webp', 0.9);
-      player.photo = photo;
-      renderSetup();
-      try { localStorage.setItem(key, photo); } catch {
-        alert('浏览器无法保存头像，本次替换仅在当前页面有效。');
-      }
-    } catch {
-      alert('无法读取这张图片，请换一张图片重试。');
-    } finally {
-      upload.disabled = false;
+  card.onpointerup = card.onlostpointercapture = end => {
+    if (end.pointerId !== event.pointerId) return;
+    card.onpointermove = card.onpointerup = card.onlostpointercapture = null;
+    ghost?.remove();
+    target?.classList.remove('drop-target');
+    if (ghost && end.type === 'pointerup') {
+      const panel = document.elementFromPoint(end.clientX, end.clientY)?.closest('#teams .team');
+      if (panel) addMember(Number(panel.dataset.team), player);
     }
   };
+}
+
+for (const player of players) {
+  try { player.photo = localStorage.getItem('qqfight:avatar:' + player.id); } catch { /* Storage may be disabled. */ }
+  loadAvatar(player);
+  const card = clone('player');
+  card.dataset.id = player.id;
+  card.querySelector('strong').textContent = player.name;
+  setAvatar(card, player);
+  card.onclick = () => selectPlayer(player);
+  card.onpointerdown = event => startDrag(event, player);
+  roster.append(card);
 }
 
 function teamPanel(index) {
@@ -78,49 +151,43 @@ function teamPanel(index) {
   return panel;
 }
 
-function renderSetup() {
-  const list = document.querySelector('#teams');
+function renderTeams() {
   list.replaceChildren();
   document.querySelector('#summary').textContent = teams.length + ' 队 · ' + teams.flat().length + ' 人';
   teams.forEach((members, i) => {
     const panel = teamPanel(i);
+    panel.dataset.team = i;
     const removeTeam = panel.querySelector('.delete-team');
     removeTeam.hidden = teams.length <= 2;
     removeTeam.onclick = () => {
       teams.splice(i, 1);
-      renderSetup();
+      renderTeams();
     };
     members.forEach((player, j) => {
-      const card = clone('player');
-      bindAvatar(card, player);
-      const select = card.querySelector('select');
-      select.setAttribute('aria-label', '第' + (i + 1) + '队队员' + (j + 1));
-      for (const p of players) select.add(new Option(p.name, p.id, false, p === player));
-      select.onchange = () => {
-        members[j] = players[select.selectedIndex];
-        renderSetup();
-      };
+      const card = clone('member');
+      setAvatar(card, player);
+      card.querySelector('strong').textContent = player.name;
+      card.querySelector('.identity').onclick = () => selectPlayer(player);
       const remove = card.querySelector('.remove');
       remove.hidden = members.length === 1;
       remove.setAttribute('aria-label', '移除' + player.name);
       remove.onclick = () => {
         members.splice(j, 1);
-        renderSetup();
+        renderTeams();
       };
       panel.querySelector('.members').append(card);
     });
-    panel.querySelector('.add-player').onclick = () => {
-      members.push(players.find(player => !members.includes(player)) || players[0]);
-      renderSetup();
-    };
+    const add = panel.querySelector('.add-player');
+    add.textContent = '＋ 加入' + selected.name;
+    add.onclick = () => addMember(i, selected);
     list.append(panel);
   });
 }
 
 document.querySelector('#add-team').onclick = () => {
-  teams.push([players[teams.length % players.length]]);
-  renderSetup();
-  document.querySelector('#teams').lastElementChild.scrollIntoView({ block: 'nearest' });
+  teams.push([selected]);
+  renderTeams();
+  list.lastElementChild.scrollIntoView({ block: 'nearest' });
 };
 
 document.querySelector('#start').onclick = () => {
@@ -179,7 +246,7 @@ function draw() {
 }
 
 function tick(now) {
-  elapsed += Math.min((now - previous) / 1000, 0.1);
+  elapsed += Math.min((now - previous) / 1000, 0.1) * Number(speed.value);
   previous = now;
   while (elapsed >= dt) {
     step(balls, dt);
@@ -230,4 +297,5 @@ document.querySelector('#edit').onclick = () => {
   match.hidden = controls.hidden = true;
   setup.hidden = false;
 };
-renderSetup();
+renderTeams();
+selectPlayer(selected);

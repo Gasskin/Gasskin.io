@@ -1,6 +1,6 @@
 export default {
   id: 'moying', name: '陌影', color: '#ff5575',
-  avatar: '1.jpg',
+  skillDescription: '', // 留空时显示基础碰撞说明
   maxHp: 100,
   attack: 10,
   moveSpeed: 0.38, // 初始速度，每秒移动的擂台宽度比例

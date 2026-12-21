@@ -5,20 +5,45 @@
   <meta name="color-scheme" content="dark">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>群友大乱斗</title>
-  <link rel="stylesheet" href="style.css?v=octagon">
-  <script type="module" src="app.js?v=octagon"></script>
+  <link rel="stylesheet" href="style.css?v=roster">
+  <script type="module" src="app.js?v=roster"></script>
 </head>
 <body>
   <canvas id="skyline" aria-hidden="true"></canvas>
   <main>
     <h1>群友<span>大乱斗</span></h1>
     <section id="setup" aria-label="对战分组">
-      <header>
-        <h2>对战分组</h2>
-        <span id="summary"></span>
-        <button id="add-team" type="button">＋ 添加队伍</button>
-      </header>
-      <div id="teams"></div>
+      <section class="roster">
+        <header><h2>全部群友</h2><span>点击查看详情 · 拖入队伍</span></header>
+        <div id="players"></div>
+      </section>
+      <section id="profile" aria-live="polite">
+        <header>
+          <h2></h2>
+          <button class="upload" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg>
+            更换头像
+          </button>
+          <input type="file" accept="image/*" hidden>
+          <button class="clear" type="button" hidden>恢复默认</button>
+        </header>
+        <dl>
+          <div><dt>生命值</dt><dd id="maxHp"></dd></div>
+          <div><dt>攻击力</dt><dd id="attack"></dd></div>
+          <div><dt>移动速度</dt><dd id="moveSpeed"></dd></div>
+          <div><dt>碰撞力度</dt><dd id="collisionForce"></dd></div>
+        </dl>
+        <h3>技能说明</h3>
+        <p id="skill"></p>
+      </section>
+      <section class="lineup">
+        <header>
+          <h2>对战分组</h2>
+          <span id="summary"></span>
+          <button id="add-team" type="button">＋ 添加队伍</button>
+        </header>
+        <div id="teams"></div>
+      </section>
       <div class="controls">
         <button id="start" class="primary" type="button">开始对战</button>
       </div>
@@ -37,6 +62,14 @@
     <div class="controls" id="battle-controls" hidden>
       <button id="edit" type="button">重新分组</button>
       <button id="play" class="primary" type="button">暂停</button>
+      <select id="speed" aria-label="战斗倍速" title="战斗倍速">
+        <option value="0.5">0.5×</option>
+        <option value="1" selected>1×</option>
+        <option value="1.5">1.5×</option>
+        <option value="2">2×</option>
+        <option value="3">3×</option>
+        <option value="4">4×</option>
+      </select>
       <button id="reset" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 1 7"/></svg>
         重置
@@ -50,23 +83,18 @@
         <button class="delete-team" type="button">移除队伍</button>
       </header>
       <div class="members"></div>
-      <button class="add-player" type="button">＋ 添加队员</button>
+      <button class="add-player" type="button"></button>
     </section>
   </template>
   <template id="player">
-    <div class="player">
-      <div class="avatar"></div>
-      <div class="choice">
-        <select></select>
-        <div class="photos">
-          <button class="upload" type="button">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg>
-            <span>上传头像</span>
-          </button>
-          <input type="file" accept="image/*" hidden>
-          <button class="clear" type="button" hidden>恢复默认</button>
-        </div>
-      </div>
+    <button class="player" type="button">
+      <span class="avatar"></span>
+      <strong></strong>
+    </button>
+  </template>
+  <template id="member">
+    <div class="member">
+      <button class="identity" type="button"><span class="avatar"></span><strong></strong></button>
       <button class="remove" type="button">×</button>
     </div>
   </template>
