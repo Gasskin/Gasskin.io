@@ -1,10 +1,10 @@
-import xiaoman from './characters/xiaoman/config.js?v=bite-15';
-import moying from './characters/moying/config.js?v=burn';
-import zhuren from './characters/zhuren/config.js?v=candy-050';
-import erciyuan from './characters/erciyuan/config.js?v=passive-25';
-import jiangjun from './characters/jiangjun/config.js';
-import laotou from './characters/laotou/config.js?v=splash8';
-import ciwei from './characters/ciwei/config.js?v=regen1';
+import xiaoman from './characters/xiaoman/config.js?v=balance1';
+import moying from './characters/moying/config.js?v=balance1';
+import zhuren from './characters/zhuren/config.js?v=balance1';
+import erciyuan from './characters/erciyuan/config.js?v=balance1';
+import jiangjun from './characters/jiangjun/config.js?v=balance1';
+import laotou from './characters/laotou/config.js?v=balance1';
+import ciwei from './characters/ciwei/config.js?v=balance1';
 import { reset, step } from './physics.js?v=quills';
 import { drawWater, drawSplash } from './water.js';
 import './skyline.js';
@@ -99,7 +99,7 @@ function selectPlayer(player) {
   profile.querySelector('h2').textContent = player.name;
   clear.hidden = !player.photo;
   for (const stat of profile.querySelectorAll('dd')) stat.textContent = player[stat.id].toFixed(1);
-  profile.querySelector('h3').textContent = player.skillName || '普攻';
+  profile.querySelector('h3').textContent = [player.skillName || '普攻', player.role].filter(Boolean).join(' · ');
   profile.querySelector('#skill').textContent = player.skillDescription ||
     '撞上敌人时造成 ' + player.attack.toFixed(1) + ' 点伤害。穿过队友时不会造成伤害。';
   for (const button of list.querySelectorAll('.add-player')) button.textContent = '＋ 加入' + player.name;
