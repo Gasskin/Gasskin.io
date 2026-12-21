@@ -1,3 +1,5 @@
+import { touchesWater } from './water.js';
+
 // 每个出场实例独立抽签，优先级一局内不变，不改变队伍和出生位置的顺序。
 export function resetCombat(balls) {
   const priorities = balls.map((_, i) => i + 1);
@@ -12,6 +14,13 @@ export function resetCombat(balls) {
     ball.heldBy = null;
     ball.knockback = null;
     ball.skillTime = 0;
+    ball.slowPercent = 0;
+    ball.soaked = null;
+    if (ball.water) {
+      ball.trail = [];
+      ball.waterTime = 0;
+      ball.wetTime = new WeakMap();
+    }
     if (ball.candy) {
       ball.locked = null;
       ball.shots = [];
@@ -25,6 +34,10 @@ function damage(target, attack, percent = 100) {
   const lost = Math.min(hp, Math.round(Math.round(attack * 10) * percent / 100));
   target.hp = (hp - lost) / 10;
   return lost;
+}
+
+function heal(target, tenths) {
+  target.hp = Math.min(target.maxHp, (Math.round(target.hp * 10) + Math.round(tenths)) / 10);
 }
 
 function release(owner) {
@@ -44,7 +57,15 @@ function strike(owner, target, percent, knockback) {
 
 function trigger(owner, target) {
   if (!owner.hp || !target.hp || owner.knockback || target.knockback) return;
-  if (owner.biting || owner.heldBy || owner.summon || owner.candy || owner.burn) return;
+  if (owner.biting || owner.heldBy || owner.summon || owner.candy || owner.burn || owner.water) return;
+  if (owner.splash) {
+    // 每个目标共用一个冒水计时器。重撞刷新持续时间，不推迟下一跳。
+    const state = target.soaked ??= { elapsed: 0, hits: 0, stacks: 0 };
+    state.owner = owner;
+    state.stacks = Math.min(state.stacks + 1, owner.splash.maxStacks);
+    state.expires = state.elapsed + owner.splash.duration;
+    return;
+  }
   if (!owner.bite) return strike(owner, target);
   if (target.heldBy || target.biting) return;
   owner.biting = {
@@ -55,7 +76,7 @@ function trigger(owner, target) {
 }
 
 export function resolveContacts(actions) {
-  // 同一步内先结算瞬发普攻，再施加撕咬。同类按开局优先级执行，不依赖碰撞遍历顺序。
+  // 同一步内先结算普攻和冒水，再施加撕咬。同类按开局优先级执行。
   actions.sort((a, b) => Number(!!a.owner.bite) - Number(!!b.owner.bite)
     || b.owner.skillPriority - a.owner.skillPriority);
   for (const { owner, target } of actions) trigger(owner, target);
@@ -70,8 +91,7 @@ export function advanceBites(balls, dt) {
     state.elapsed += dt;
     while (owner.hp > 0 && target.hp > 0 && state.hits < hits && state.elapsed + 1e-9 >= (state.hits + 1) * interval) {
       const lost = damage(target, owner.attack, damagePercent);
-      const heal = Math.round(lost * healPercent / 100);
-      owner.hp = Math.min(owner.maxHp, (Math.round(owner.hp * 10) + heal) / 10);
+      heal(owner, lost * healPercent / 100);
       state.hits++;
     }
     if (!owner.hp || !target.hp || state.hits >= hits) release(owner);
@@ -144,13 +164,55 @@ function advanceCandy(owner, dt) {
   }
 }
 
+function advanceSplash(target, dt) {
+  const state = target.soaked;
+  const { interval, damagePercent, bonusPercent } = state.owner.splash;
+  state.elapsed += dt;
+  if (state.elapsed + 1e-9 >= (state.hits + 1) * interval) {
+    state.hits++;
+    if (!target.knockback) {
+      const percent = damagePercent * (100 + (state.stacks - 1) * bonusPercent) / 100;
+      strike(state.owner, target, percent);
+    }
+  }
+  if (!target.hp || state.elapsed + 1e-9 >= state.expires) target.soaked = null;
+}
+
+function applyWater(owner, balls, dt) {
+  const { slowPercent, interval, damagePercent, healPercent } = owner.water;
+  for (const target of balls) {
+    if (target === owner) continue;
+    if (!target.hp || target.knockback || !touchesWater(owner, target)) {
+      owner.wetTime.delete(target);
+      continue;
+    }
+    target.slowPercent = Math.max(target.slowPercent || 0, slowPercent);
+    let elapsed = (owner.wetTime.get(target) || 0) + dt;
+    if (elapsed + 1e-9 >= interval) {
+      elapsed -= interval;
+      if (target.team === owner.team) heal(target, Math.round(owner.attack * 10) * healPercent / 100);
+      else strike(owner, target, damagePercent);
+    }
+    owner.wetTime.set(target, elapsed);
+  }
+}
+
 export function advanceSkills(balls, dt) {
   // 先结算已发射的糖果，避免本步被击退的角色因遍历顺序不同而触发主动技能。
   for (const owner of balls) {
     if (owner.shots?.length) advanceCandy(owner, dt);
   }
+  for (const target of balls) {
+    if (target.hp && target.soaked) advanceSplash(target, dt);
+  }
   const ready = [];
   for (const owner of balls) {
+    owner.slowPercent = 0;
+    // 已经留下的水流独立消退，施放者阵亡或被控制不影响它。
+    if (owner.water) {
+      ready.push(owner);
+      continue;
+    }
     const skill = owner.summon || owner.candy || owner.burn;
     if (!skill || !owner.hp) continue;
     if (!skill.passive && (owner.heldBy || owner.knockback)) continue;
@@ -162,6 +224,10 @@ export function advanceSkills(balls, dt) {
   }
   ready.sort((a, b) => b.skillPriority - a.skillPriority);
   for (const owner of ready) {
+    if (owner.water) {
+      applyWater(owner, balls, dt);
+      continue;
+    }
     if (!owner.hp) continue;
     if (owner.summon) {
       const active = balls.filter(ball => ball.summoner === owner && ball.hp > 0).length;

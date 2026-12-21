@@ -2,7 +2,10 @@ import xiaoman from './characters/xiaoman/config.js?v=bite-15';
 import moying from './characters/moying/config.js?v=burn';
 import zhuren from './characters/zhuren/config.js?v=candy-025';
 import erciyuan from './characters/erciyuan/config.js?v=passive-25';
-import { reset, step } from './physics.js?v=passive-25';
+import jiangjun from './characters/jiangjun/config.js';
+import laotou from './characters/laotou/config.js';
+import { reset, step } from './physics.js?v=water';
+import { drawWater, drawSplash } from './water.js';
 import './skyline.js';
 
 const start = document.querySelector('#start');
@@ -15,12 +18,14 @@ const list = document.querySelector('#teams');
 const match = document.querySelector('.match');
 const controls = document.querySelector('#battle-controls');
 const result = document.querySelector('#result');
-const players = [xiaoman, moying, zhuren, erciyuan];
+const players = [xiaoman, moying, zhuren, erciyuan, jiangjun, laotou];
 let selected = players[0];
 const teams = [[], []];
 const balls = [];
 const panels = [];
 const candies = document.querySelector('#candies');
+const water = document.querySelector('#water').getContext('2d');
+water.scale(water.canvas.width, water.canvas.height);
 const teamColors = ['#30e4ea', '#ff5575', '#ffda49', '#9c8aff', '#63e8a3', '#ff945a'];
 
 function clone(id) {
@@ -236,6 +241,7 @@ start.onclick = () => {
   match.hidden = controls.hidden = false;
   balls.length = 0;
   panels.length = 0;
+  water.canvas.hidden = !teams.some(team => team.some(player => player.water || player.splash));
   document.querySelector('#balls').replaceChildren();
   for (const side of match.querySelectorAll('.side')) side.replaceChildren();
   teams.forEach((members, i) => {
@@ -260,6 +266,7 @@ let elapsed = 0;
 const dt = 1 / 120;
 
 function draw() {
+  if (!water.canvas.hidden) water.clearRect(0, 0, 1, 1);
   let count = 0;
   for (let i = 0; i < balls.length; i++) {
     const ball = balls[i];
@@ -270,6 +277,7 @@ function draw() {
       continue;
     }
     if (!ball.el) mountBall(ball);
+    if (ball.trail?.length) drawWater(water, ball);
     if (ball.shots) {
       for (const shot of ball.shots) {
         const candy = candies.children[count++] || candies.appendChild(document.createElement('i'));
@@ -286,16 +294,29 @@ function draw() {
       ball.aura.style.top = y * 100 + '%';
       ball.aura.style.setProperty('--phase', ball.skillTime / ball.burn.interval);
     }
-    const status = knockback ? '击退' : biting ? '撕咬' : heldBy ? '被咬住' : '';
+    const status = knockback ? '击退' : biting ? '撕咬' : heldBy ? '被咬住' : ball.slowPercent ? '减速' : '';
     if (status !== el.dataset.status) el.dataset.status = status;
     if (bar.value !== hp) {
       if (hp < bar.value) el.animate([{ filter: 'brightness(2)' }, { filter: 'none' }], 180);
-      if (hp > bar.value && biting) el.animate([{ filter: 'drop-shadow(0 0 10px #57ff94)' }, { filter: 'none' }], 180);
+      if (hp > bar.value && bar.value > 0 && (biting || ball.slowPercent)) el.animate([{ filter: 'drop-shadow(0 0 10px #57ff94)' }, { filter: 'none' }], 180);
       bar.value = hp;
       amount.textContent = hp.toFixed(1) + ' / ' + bar.max.toFixed(1);
       el.hidden = hp === 0;
     }
     if (!hp) continue;
+    if (ball.soaked) {
+      if (!ball.badge) {
+        ball.badge = document.createElement('span');
+        ball.badge.className = 'splash-count';
+        el.append(ball.badge);
+      }
+      const label = '×' + ball.soaked.stacks;
+      if (ball.badge.textContent !== label) ball.badge.textContent = label;
+      drawSplash(water, ball);
+    } else if (ball.badge) {
+      ball.badge.remove();
+      ball.badge = null;
+    }
     const scale = 100 / (2 * radius);
     el.style.transform = 'translate(' + (x * scale - 50) + '%, ' + (y * scale - 50) + '%)';
   }

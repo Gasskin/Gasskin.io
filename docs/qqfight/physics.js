@@ -1,8 +1,9 @@
-import { resetCombat, resolveContacts, advanceBites, advanceSkills } from './combat.js?v=passive-25';
+import { resetCombat, resolveContacts, advanceBites, advanceSkills } from './combat.js?v=water';
+import { updateTrail } from './water.js';
 
 // 击退力度作为初速度，单位为擂台宽度/秒。普通移动不受这两项衰减影响。
-const knockbackFriction = 7.5;
-const knockbackWallRetention = 0.65;
+const knockbackFriction = 4;
+const knockbackWallRetention = 0.9;
 
 // 以擂台对边间距为 1，八条边的外法线每隔 45°，内切圆半径为 0.5。
 const walls = Array.from({ length: 8 }, (_, i) => {
@@ -40,13 +41,15 @@ function reflect(ball) {
     const extra = bite ? Math.max(0, bite.dx * nx + bite.dy * ny) : 0;
     const overlap = distance + ball.radius + extra - 0.5;
     if (overlap <= 0) continue;
-    ball.x -= overlap * nx;
-    ball.y -= overlap * ny;
     const outward = velocity.vx * nx + velocity.vy * ny;
+    // 击退时只衰减垂直墙面的速度，保留切向速度和本步反弹后的剩余位移。
+    const rebound = ball.knockback && outward > 0 ? knockbackWallRetention : 0;
+    ball.x -= overlap * (1 + rebound) * nx;
+    ball.y -= overlap * (1 + rebound) * ny;
     if (outward > 0) {
-      const retention = ball.knockback ? knockbackWallRetention : 1;
-      velocity.vx = (velocity.vx - 2 * outward * nx) * retention;
-      velocity.vy = (velocity.vy - 2 * outward * ny) * retention;
+      const impulse = (ball.knockback ? 1 + rebound : 2) * outward;
+      velocity.vx -= impulse * nx;
+      velocity.vy -= impulse * ny;
     }
   }
   if (bite) {
@@ -57,16 +60,24 @@ function reflect(ball) {
 
 export function step(balls, dt) {
   for (const ball of balls) {
-    if (ball.hp <= 0 || ball.heldBy) continue;
+    const { x, y } = ball;
+    if (ball.hp <= 0 || ball.heldBy) {
+      if (ball.water) updateTrail(ball, dt, x, y);
+      continue;
+    }
     // 击退速度独立衰减到零，下一步恢复受击前的移动速度与方向。
     if (ball.knockback && !ball.knockback.vx && !ball.knockback.vy) ball.knockback = null;
     const velocity = ball.knockback || ball;
-    ball.x += velocity.vx * dt;
-    ball.y += velocity.vy * dt;
+    // 减速只影响本步位移，不修改原始速度，也不影响击退表演。
+    const moveTime = ball.knockback ? dt : dt * (1 - (ball.slowPercent || 0) / 100);
+    ball.x += velocity.vx * moveTime;
+    ball.y += velocity.vy * moveTime;
     reflect(ball);
+    if (ball.water) updateTrail(ball, dt, x, y);
     if (ball.knockback) {
       const speed = Math.hypot(velocity.vx, velocity.vy);
-      const remaining = Math.max(0, 1 - knockbackFriction * dt / speed);
+      // 高速时阻力较大，接近停下时缓慢收尾。
+      const remaining = Math.max(0, 1 - (knockbackFriction + .8 * speed) * dt / speed);
       velocity.vx *= remaining;
       velocity.vy *= remaining;
     }
