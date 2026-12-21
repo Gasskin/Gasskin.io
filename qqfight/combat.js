@@ -76,16 +76,16 @@ export function advanceBites(balls, dt) {
 }
 
 function summonBird(owner) {
-  const { inheritPercent, avatars } = owner.summon;
-  const inherit = value => Math.round(value * inheritPercent / 10) / 10;
-  const maxHp = inherit(owner.maxHp);
+  const { hpPercent, statPercent, avatars } = owner.summon;
+  const inherit = (value, percent = statPercent) => Math.round(value * percent / 10) / 10;
+  const maxHp = inherit(owner.maxHp, hpPercent);
   const moveSpeed = inherit(owner.moveSpeed);
   const angle = Math.random() * 2 * Math.PI;
   const radius = owner.radius * 0.65;
   // 朝场地中心一侧出现，避免在八边形边界外出生。
   const towardCenter = Math.atan2(0.5 - owner.y, 0.5 - owner.x);
   return {
-    id: 'yingyan', name: '莺燕', color: owner.color, team: owner.team,
+    id: 'yingyan', name: '莺燕', color: owner.color, team: owner.team, summoner: owner,
     avatar: 'characters/' + owner.id + '/' + avatars[Math.floor(Math.random() * avatars.length)],
     maxHp, hp: maxHp, attack: inherit(owner.attack), moveSpeed,
     collisionForce: inherit(owner.collisionForce), skillPriority: Math.random(),
@@ -147,7 +147,9 @@ export function advanceSkills(balls, dt) {
   ready.sort((a, b) => b.skillPriority - a.skillPriority);
   for (const owner of ready) {
     if (!owner.hp) continue;
-    if (owner.summon) balls.push(summonBird(owner));
-    else fireCandy(owner, balls);
+    if (owner.summon) {
+      const active = balls.filter(ball => ball.summoner === owner && ball.hp > 0).length;
+      if (active < owner.summon.maxActive) balls.push(summonBird(owner));
+    } else fireCandy(owner, balls);
   }
 }

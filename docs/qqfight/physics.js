@@ -1,4 +1,4 @@
-import { resetCombat, resolveContacts, advanceBites, advanceSkills } from './combat.js?v=assist';
+import { resetCombat, resolveContacts, advanceBites, advanceSkills } from './combat.js?v=bird-limit';
 
 // 以擂台对边间距为 1，八条边的外法线每隔 45°，内切圆半径为 0.5。
 const walls = Array.from({ length: 8 }, (_, i) => {

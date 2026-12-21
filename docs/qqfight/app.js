@@ -1,7 +1,7 @@
 import xiaoman from './characters/xiaoman/config.js?v=bite';
-import moying from './characters/moying/config.js?v=assist';
+import moying from './characters/moying/config.js?v=bird-limit';
 import zhuren from './characters/zhuren/config.js?v=assist';
-import { reset, step } from './physics.js?v=assist';
+import { reset, step } from './physics.js?v=bird-limit';
 import './skyline.js';
 
 const start = document.querySelector('#start');
