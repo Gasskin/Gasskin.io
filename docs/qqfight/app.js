@@ -3,7 +3,7 @@ import moying from './characters/moying/config.js?v=burn';
 import zhuren from './characters/zhuren/config.js?v=candy-025';
 import erciyuan from './characters/erciyuan/config.js?v=passive-25';
 import jiangjun from './characters/jiangjun/config.js';
-import laotou from './characters/laotou/config.js';
+import laotou from './characters/laotou/config.js?v=splash50';
 import { reset, step } from './physics.js?v=water';
 import { drawWater, drawSplash } from './water.js';
 import './skyline.js';

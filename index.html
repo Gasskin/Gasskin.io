@@ -33,9 +33,10 @@
       display: flex;
       flex-direction: column;
       overflow-y: auto;
-      transition: transform var(--transition);
+      transition: margin-left var(--transition);
       z-index: 10;
     }
+    .sidebar:not(.open) { margin-left: calc(-1 * var(--sidebar-w)); }
     .sidebar-header {
       padding: 1.3rem 1.2rem .8rem;
       font-size: 1.15rem;
@@ -63,12 +64,22 @@
       display: none;
     }
 
-    /* ── Toggle button (mobile) ── */
+    /* ── Sidebar controls ── */
     .sidebar-toggle {
-      display: none; position: fixed; top: .6rem; left: .6rem; z-index: 20;
-      background: var(--sidebar-bg); border: 1px solid var(--border); color: var(--text);
-      border-radius: var(--radius-sm); padding: .45rem .6rem; font-size: 1.1rem; cursor: pointer;
+      position: fixed; top: 14px; left: calc(var(--sidebar-w) - 50px); z-index: 20;
+      display: grid; place-items: center; width: 36px; height: 36px; cursor: pointer;
+      background: var(--sidebar-bg); border: 1px solid var(--border); color: var(--muted);
+      border-radius: var(--radius-sm);
     }
+    .sidebar-toggle:hover { color: var(--text); background: #1e2635; }
+    .sidebar-toggle:focus-visible { outline: 2px solid var(--accent); }
+    .sidebar-toggle[aria-expanded="false"] {
+      left: 0; top: calc(50% - 22px); width: 28px; height: 44px; padding: 0;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      color: var(--text); box-shadow: 0 2px 12px #0004;
+    }
+    .sidebar-toggle[aria-expanded="false"] svg { transform: rotate(180deg); }
+    .sidebar-backdrop { display: none; }
 
     /* ── Main content ── */
     .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
@@ -88,19 +99,34 @@
 
     /* ── Responsive ── */
     @media (max-width: 768px) {
-      .sidebar { position: fixed; left: 0; top: 0; transform: translateX(-100%); }
-      .sidebar.open { transform: translateX(0); }
-      .sidebar-toggle { display: block; }
+      .sidebar { position: fixed; left: 0; top: 0; }
+      .sidebar.open + .sidebar-backdrop { display: block; position: fixed; inset: 0; background: #03061099; z-index: 9; }
+      .sidebar-toggle[aria-expanded="false"] {
+        top: .6rem; left: .6rem; width: 40px; height: 40px; border-radius: var(--radius-sm);
+      }
+      .sidebar-toggle[aria-expanded="false"] svg { display: none; }
+      .sidebar-toggle[aria-expanded="false"]::before {
+        content: ""; width: 17px; height: 2px; background: currentColor;
+        box-shadow: 0 -6px, 0 6px;
+      }
       .main { width: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .sidebar { transition: none; }
     }
   </style>
 </head>
 <body>
-  <button class="sidebar-toggle" id="sidebarToggle">☰</button>
+  <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m12 6-6 6 6 6M18 5v14"/>
+    </svg>
+  </button>
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-header">Gasskin.io</div>
     <nav class="sidebar-nav" id="sidebarNav"></nav>
   </aside>
+  <div class="sidebar-backdrop" aria-hidden="true"></div>
   <div class="main" id="main">
     <div class="welcome" id="welcome">
       <h2>👋 欢迎使用 Gasskin.io</h2>
@@ -114,9 +140,38 @@
     const welcome = document.getElementById('welcome');
     const sidebar = document.getElementById('sidebar');
     const toggle = document.getElementById('sidebarToggle');
-    let activeId = null;
+    const mobile = matchMedia('(max-width: 768px)');
+    const preference = 'gasskin:sidebar-collapsed';
+    let collapsed = false;
+    try { collapsed = localStorage.getItem(preference) === 'true'; } catch {}
 
-    toggle.addEventListener('click', () => sidebar.classList.toggle('open'));
+    function setSidebar(open) {
+      if (!open && sidebar.contains(document.activeElement)) toggle.focus();
+      sidebar.classList.toggle('open', open);
+      sidebar.inert = !open;
+      main.inert = mobile.matches && open;
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.title = open ? '收起侧边栏' : '展开侧边栏';
+      toggle.setAttribute('aria-label', toggle.title);
+    }
+
+    function syncSidebar() {
+      setSidebar(!mobile.matches && !collapsed);
+    }
+    syncSidebar();
+    mobile.addEventListener('change', syncSidebar);
+    toggle.addEventListener('click', () => {
+      const open = !sidebar.classList.contains('open');
+      if (!mobile.matches) {
+        collapsed = !open;
+        try { localStorage.setItem(preference, String(collapsed)); } catch {}
+      }
+      setSidebar(open);
+    });
+    document.querySelector('.sidebar-backdrop').addEventListener('click', () => setSidebar(false));
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && mobile.matches && sidebar.classList.contains('open')) setSidebar(false);
+    });
 
     fetch('pages.json')
       .then(r => r.json())
@@ -155,10 +210,9 @@
       if (!frame.src || !frame.src.includes(page.path)) {
         frame.src = page.path;
       }
-      activeId = page.id;
       location.hash = page.id;
       // Close mobile sidebar
-      sidebar.classList.remove('open');
+      if (mobile.matches) setSidebar(false);
     }
   </script>
 </body>
