@@ -1,6 +1,6 @@
 const splash = {
   interval: 1, // 秒
-  duration: 5,
+  duration: 8,
   damagePercent: 50,
   maxStacks: 5,
   bonusPercent: 20, // 每多一层，增加首层伤害的百分比

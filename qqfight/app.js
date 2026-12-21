@@ -3,8 +3,9 @@ import moying from './characters/moying/config.js?v=burn';
 import zhuren from './characters/zhuren/config.js?v=candy-025';
 import erciyuan from './characters/erciyuan/config.js?v=passive-25';
 import jiangjun from './characters/jiangjun/config.js';
-import laotou from './characters/laotou/config.js?v=splash50';
-import { reset, step } from './physics.js?v=water';
+import laotou from './characters/laotou/config.js?v=splash8';
+import ciwei from './characters/ciwei/config.js';
+import { reset, step } from './physics.js?v=quills';
 import { drawWater, drawSplash } from './water.js';
 import './skyline.js';
 
@@ -18,7 +19,7 @@ const list = document.querySelector('#teams');
 const match = document.querySelector('.match');
 const controls = document.querySelector('#battle-controls');
 const result = document.querySelector('#result');
-const players = [xiaoman, moying, zhuren, erciyuan, jiangjun, laotou];
+const players = [xiaoman, moying, zhuren, erciyuan, jiangjun, laotou, ciwei];
 let selected = players[0];
 const teams = [[], []];
 const balls = [];
@@ -219,6 +220,11 @@ function mountBall(ball) {
   el.style.width = ball.radius * 200 + '%';
   setAvatar(el, ball);
   setAvatar(row, ball);
+  if (ball.shell) {
+    ball.quills = document.createElement('span');
+    ball.quills.className = 'quills';
+    el.append(ball.quills);
+  }
   if (ball.burn) {
     const aura = document.createElement('div');
     aura.className = 'burn';
@@ -298,12 +304,16 @@ function draw() {
     if (status !== el.dataset.status) el.dataset.status = status;
     if (bar.value !== hp) {
       if (hp < bar.value) el.animate([{ filter: 'brightness(2)' }, { filter: 'none' }], 180);
-      if (hp > bar.value && bar.value > 0 && (biting || ball.slowPercent)) el.animate([{ filter: 'drop-shadow(0 0 10px #57ff94)' }, { filter: 'none' }], 180);
+      if (hp > bar.value && bar.value > 0 && (biting || ball.slowPercent || ball.shell)) el.animate([{ filter: 'drop-shadow(0 0 10px #57ff94)' }, { filter: 'none' }], 180);
       bar.value = hp;
       amount.textContent = hp.toFixed(1) + ' / ' + bar.max.toFixed(1);
       el.hidden = hp === 0;
     }
     if (!hp) continue;
+    if (ball.quills) {
+      ball.quills.style.setProperty('--flare', ball.flare);
+      ball.quills.style.rotate = (ball.skillTime / ball.shell.interval * 22.5) + 'deg';
+    }
     if (ball.soaked) {
       if (!ball.badge) {
         ball.badge = document.createElement('span');

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -100 200 200">
+  <defs>
+    <linearGradient id="quill" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#fffde5"/>
+      <stop offset=".38" stop-color="#ffdc87"/>
+      <stop offset=".4" stop-color="#e68a3f"/>
+      <stop offset="1" stop-color="#8d402b"/>
+    </linearGradient>
+    <g id="spine">
+      <path d="M-11 -68 0 -98 11 -68 0 -62Z" fill="url(#quill)" stroke="#432337" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M0 -95 9 -69 0 -64Z" fill="#833524" opacity=".52"/>
+      <path d="M-8 -69 -1 -91 -4 -70Z" fill="#fff8cd"/>
+    </g>
+    <g id="pair">
+      <use href="#spine" transform="rotate(11.25) scale(.92 .88)"/>
+      <use href="#spine"/>
+    </g>
+    <g id="quarter">
+      <use href="#pair"/>
+      <use href="#pair" transform="rotate(22.5)"/>
+      <use href="#pair" transform="rotate(45)"/>
+      <use href="#pair" transform="rotate(67.5)"/>
+    </g>
+  </defs>
+  <circle r="65" fill="none" stroke="#532736" stroke-width="9"/>
+  <use href="#quarter"/>
+  <use href="#quarter" transform="rotate(90)"/>
+  <use href="#quarter" transform="rotate(180)"/>
+  <use href="#quarter" transform="rotate(270)"/>
+  <circle r="62" fill="none" stroke="#ffc161" stroke-width="2"/>
+</svg>

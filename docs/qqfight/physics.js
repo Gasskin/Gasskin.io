@@ -1,4 +1,4 @@
-import { resetCombat, resolveContacts, advanceBites, advanceSkills } from './combat.js?v=water';
+import { resetCombat, resolveContacts, advanceBites, advanceSkills } from './combat.js?v=quills';
 import { updateTrail } from './water.js';
 
 // 击退力度作为初速度，单位为擂台宽度/秒。普通移动不受这两项衰减影响。

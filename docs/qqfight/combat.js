@@ -16,6 +16,7 @@ export function resetCombat(balls) {
     ball.skillTime = 0;
     ball.slowPercent = 0;
     ball.soaked = null;
+    if (ball.shell) ball.flare = 0;
     if (ball.water) {
       ball.trail = [];
       ball.waterTime = 0;
@@ -29,10 +30,15 @@ export function resetCombat(balls) {
 }
 
 // 伤害与回复按 0.1 结算。返回实际扣除的血量（单位为 0.1），溢出伤害不计入吸血。
-function damage(target, attack, percent = 100) {
+function damage(target, attack, percent = 100, knockback) {
   const hp = Math.round(target.hp * 10);
   const lost = Math.min(hp, Math.round(Math.round(attack * 10) * percent / 100));
   target.hp = (hp - lost) / 10;
+  if (!target.hp || knockback) {
+    if (target.biting) release(target);
+    if (target.heldBy) release(target.heldBy);
+  }
+  if (target.hp && knockback) target.knockback = knockback;
   return lost;
 }
 
@@ -47,17 +53,18 @@ function release(owner) {
 }
 
 function strike(owner, target, percent, knockback) {
-  damage(target, owner.attack, percent);
-  if (!target.hp || knockback) {
-    if (target.biting) release(target);
-    if (target.heldBy) release(target.heldBy);
+  const lost = damage(target, owner.attack, percent, knockback);
+  if (target.shell && lost) {
+    target.flare = 1;
+    // 反弹只扣血，不再经过 strike，避免两个刺猬相互无限反弹。
+    if (owner.hp && !owner.knockback) damage(owner, lost / 10, target.shell.reflectPercent);
   }
-  if (target.hp && knockback) target.knockback = knockback;
+  return lost;
 }
 
 function trigger(owner, target) {
   if (!owner.hp || !target.hp || owner.knockback || target.knockback) return;
-  if (owner.biting || owner.heldBy || owner.summon || owner.candy || owner.burn || owner.water) return;
+  if (owner.biting || owner.heldBy || owner.summon || owner.candy || owner.burn || owner.water || owner.shell) return;
   if (owner.splash) {
     // 每个目标共用一个冒水计时器。重撞刷新持续时间，不推迟下一跳。
     const state = target.soaked ??= { elapsed: 0, hits: 0, stacks: 0 };
@@ -90,11 +97,11 @@ export function advanceBites(balls, dt) {
     const { hits, interval, damagePercent, healPercent } = owner.bite;
     state.elapsed += dt;
     while (owner.hp > 0 && target.hp > 0 && state.hits < hits && state.elapsed + 1e-9 >= (state.hits + 1) * interval) {
-      const lost = damage(target, owner.attack, damagePercent);
-      heal(owner, lost * healPercent / 100);
+      const lost = strike(owner, target, damagePercent);
+      if (owner.hp) heal(owner, lost * healPercent / 100);
       state.hits++;
     }
-    if (!owner.hp || !target.hp || state.hits >= hits) release(owner);
+    if (owner.biting && state.hits >= hits) release(owner);
   }
 }
 
@@ -208,12 +215,13 @@ export function advanceSkills(balls, dt) {
   const ready = [];
   for (const owner of balls) {
     owner.slowPercent = 0;
+    if (owner.shell) owner.flare = Math.max(0, owner.flare - dt / .28);
     // 已经留下的水流独立消退，施放者阵亡或被控制不影响它。
     if (owner.water) {
       ready.push(owner);
       continue;
     }
-    const skill = owner.summon || owner.candy || owner.burn;
+    const skill = owner.summon || owner.candy || owner.burn || owner.shell;
     if (!skill || !owner.hp) continue;
     if (!skill.passive && (owner.heldBy || owner.knockback)) continue;
     owner.skillTime += dt;
@@ -229,11 +237,14 @@ export function advanceSkills(balls, dt) {
       continue;
     }
     if (!owner.hp) continue;
-    if (owner.summon) {
+    if (owner.shell) {
+      heal(owner, owner.shell.heal * 10);
+    } else if (owner.summon) {
       const active = balls.filter(ball => ball.summoner === owner && ball.hp > 0).length;
       if (active < owner.summon.maxActive) balls.push(summonBird(owner));
     } else if (owner.burn) {
       for (const enemy of balls) {
+        if (!owner.hp) break;
         if (!enemy.hp || enemy.knockback || enemy.team === owner.team) continue;
         // 敌方球体与火圈相交即命中，莺燕按自身较小的半径计算。
         if (Math.hypot(enemy.x - owner.x, enemy.y - owner.y) <= owner.burnRadius + enemy.radius + 1e-9) {
