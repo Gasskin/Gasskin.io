@@ -1,6 +1,6 @@
-import xiaoman from './characters/xiaoman/config.js?v=teams';
-import moying from './characters/moying/config.js?v=teams';
-import { reset, step } from './physics.js?v=teams';
+import xiaoman from './characters/xiaoman/config.js?v=octagon';
+import moying from './characters/moying/config.js?v=octagon';
+import { reset, step } from './physics.js?v=octagon';
 import './skyline.js';
 
 const play = document.querySelector('#play');
@@ -22,8 +22,9 @@ for (const player of players) {
 }
 
 function setAvatar(el, player) {
+  const photo = player.photo || (player.avatar && 'characters/' + player.id + '/' + encodeURIComponent(player.avatar));
   el.style.setProperty('--color', player.color);
-  el.style.setProperty('--photo', player.photo ? 'url("' + player.photo + '")' : 'none');
+  el.style.setProperty('--photo', photo ? 'url("' + photo + '")' : 'none');
 }
 
 function bindAvatar(card, player) {
@@ -33,10 +34,10 @@ function bindAvatar(card, player) {
   const clear = card.querySelector('.clear');
   const key = 'qqfight:avatar:' + player.id;
   clear.hidden = !player.photo;
-  const label = player.photo ? '更换头像' : '上传头像';
+  const label = player.photo || player.avatar ? '更换头像' : '上传头像';
   upload.querySelector('span').textContent = label;
   upload.setAttribute('aria-label', '为' + player.name + label);
-  clear.setAttribute('aria-label', '为' + player.name + '恢复纯色');
+  clear.setAttribute('aria-label', '为' + player.name + '恢复默认头像');
   upload.onclick = () => input.click();
   clear.onclick = () => {
     player.photo = null;

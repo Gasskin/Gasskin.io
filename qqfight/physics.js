@@ -1,4 +1,9 @@
-// Positions and velocities use the side of the square as one unit.
+// 以擂台对边间距为 1，八条边的外法线每隔 45°，内切圆半径为 0.5。
+const walls = Array.from({ length: 8 }, (_, i) => {
+  const angle = i * Math.PI / 4;
+  return { nx: Math.cos(angle), ny: Math.sin(angle) };
+});
+
 export function reset(balls) {
   const count = balls.length;
   const radius = Math.min(0.064, 0.26 * Math.sin(Math.PI / count));
@@ -18,14 +23,16 @@ export function reset(balls) {
 }
 
 function reflect(ball) {
-  for (const axis of ['x', 'y']) {
-    const speed = 'v' + axis;
-    if (ball[axis] < ball.radius) {
-      ball[axis] = ball.radius;
-      ball[speed] = Math.abs(ball[speed]);
-    } else if (ball[axis] > 1 - ball.radius) {
-      ball[axis] = 1 - ball.radius;
-      ball[speed] = -Math.abs(ball[speed]);
+  for (const { nx, ny } of walls) {
+    const distance = (ball.x - 0.5) * nx + (ball.y - 0.5) * ny;
+    const overlap = distance + ball.radius - 0.5;
+    if (overlap <= 0) continue;
+    ball.x -= overlap * nx;
+    ball.y -= overlap * ny;
+    const outward = ball.vx * nx + ball.vy * ny;
+    if (outward > 0) {
+      ball.vx -= 2 * outward * nx;
+      ball.vy -= 2 * outward * ny;
     }
   }
 }
