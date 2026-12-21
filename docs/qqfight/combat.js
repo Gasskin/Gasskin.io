@@ -145,15 +145,15 @@ function advanceCandy(owner, dt) {
 }
 
 export function advanceSkills(balls, dt) {
-  // 先结算已发射的糖果，避免本步被击退的角色因遍历顺序不同而触发技能。
+  // 先结算已发射的糖果，避免本步被击退的角色因遍历顺序不同而触发主动技能。
   for (const owner of balls) {
     if (owner.shots?.length) advanceCandy(owner, dt);
   }
   const ready = [];
   for (const owner of balls) {
     const skill = owner.summon || owner.candy || owner.burn;
-    if (!skill) continue;
-    if (!owner.hp || owner.heldBy || owner.knockback) continue;
+    if (!skill || !owner.hp) continue;
+    if (!skill.passive && (owner.heldBy || owner.knockback)) continue;
     owner.skillTime += dt;
     if (owner.skillTime + 1e-9 >= skill.interval) {
       owner.skillTime -= skill.interval;

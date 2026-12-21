@@ -1,8 +1,8 @@
-import xiaoman from './characters/xiaoman/config.js?v=burn';
+import xiaoman from './characters/xiaoman/config.js?v=bite-15';
 import moying from './characters/moying/config.js?v=burn';
 import zhuren from './characters/zhuren/config.js?v=candy-025';
-import erciyuan from './characters/erciyuan/config.js?v=burn-23';
-import { reset, step } from './physics.js?v=chocolate';
+import erciyuan from './characters/erciyuan/config.js?v=passive-25';
+import { reset, step } from './physics.js?v=passive-25';
 import './skyline.js';
 
 const start = document.querySelector('#start');
@@ -281,7 +281,7 @@ function draw() {
     }
     const { el, x, y, radius, hp, bar, amount, biting, heldBy, knockback } = ball;
     if (ball.aura) {
-      ball.aura.hidden = !hp || !!heldBy || !!knockback;
+      ball.aura.hidden = !hp;
       ball.aura.style.left = x * 100 + '%';
       ball.aura.style.top = y * 100 + '%';
       ball.aura.style.setProperty('--phase', ball.skillTime / ball.burn.interval);

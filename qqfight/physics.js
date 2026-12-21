@@ -1,4 +1,4 @@
-import { resetCombat, resolveContacts, advanceBites, advanceSkills } from './combat.js?v=chocolate';
+import { resetCombat, resolveContacts, advanceBites, advanceSkills } from './combat.js?v=passive-25';
 
 // 击退力度作为初速度，单位为擂台宽度/秒。普通移动不受这两项衰减影响。
 const knockbackFriction = 7.5;
