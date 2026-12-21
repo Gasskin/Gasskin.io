@@ -1,8 +1,10 @@
 import xiaoman from './characters/xiaoman/config.js?v=roster';
 import moying from './characters/moying/config.js?v=roster';
-import { reset, step } from './physics.js?v=octagon';
+import zhuren from './characters/zhuren/config.js';
+import { reset, step } from './physics.js?v=random-start';
 import './skyline.js';
 
+const start = document.querySelector('#start');
 const play = document.querySelector('#play');
 const speed = document.querySelector('#speed');
 const setup = document.querySelector('#setup');
@@ -12,9 +14,9 @@ const list = document.querySelector('#teams');
 const match = document.querySelector('.match');
 const controls = document.querySelector('#battle-controls');
 const result = document.querySelector('#result');
-const players = [xiaoman, moying];
+const players = [xiaoman, moying, zhuren];
 let selected = players[0];
-const teams = [[xiaoman], [moying]];
+const teams = [[], []];
 const balls = [];
 const teamColors = ['#30e4ea', '#ff5575', '#ffda49', '#9c8aff', '#63e8a3', '#ff945a'];
 
@@ -151,8 +153,14 @@ function teamPanel(index) {
   return panel;
 }
 
+function canStart() {
+  return teams.length >= 2 && teams.every(members => members.length > 0);
+}
+
 function renderTeams() {
   list.replaceChildren();
+  start.disabled = !canStart();
+  start.title = start.disabled ? '至少两支队伍，每队至少一人' : '';
   document.querySelector('#summary').textContent = teams.length + ' 队 · ' + teams.flat().length + ' 人';
   teams.forEach((members, i) => {
     const panel = teamPanel(i);
@@ -163,13 +171,13 @@ function renderTeams() {
       teams.splice(i, 1);
       renderTeams();
     };
+    if (!members.length) panel.querySelector('.members').textContent = '请至少添加一名群友';
     members.forEach((player, j) => {
       const card = clone('member');
       setAvatar(card, player);
       card.querySelector('strong').textContent = player.name;
       card.querySelector('.identity').onclick = () => selectPlayer(player);
       const remove = card.querySelector('.remove');
-      remove.hidden = members.length === 1;
       remove.setAttribute('aria-label', '移除' + player.name);
       remove.onclick = () => {
         members.splice(j, 1);
@@ -185,12 +193,13 @@ function renderTeams() {
 }
 
 document.querySelector('#add-team').onclick = () => {
-  teams.push([selected]);
+  teams.push([]);
   renderTeams();
   list.lastElementChild.scrollIntoView({ block: 'nearest' });
 };
 
-document.querySelector('#start').onclick = () => {
+start.onclick = () => {
+  if (!canStart()) return;
   setup.hidden = true;
   match.hidden = controls.hidden = false;
   balls.length = 0;

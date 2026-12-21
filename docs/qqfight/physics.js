@@ -9,7 +9,7 @@ export function reset(balls) {
   const radius = Math.min(0.064, 0.26 * Math.sin(Math.PI / count));
   balls.forEach((ball, i) => {
     const angle = 0.58 + i * Math.PI * 2 / count;
-    const direction = angle - 0.13 + 0.06 * Math.sin(i);
+    const direction = Math.random() * Math.PI * 2;
     Object.assign(ball, {
       radius,
       hp: ball.maxHp,
