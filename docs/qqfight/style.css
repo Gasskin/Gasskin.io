@@ -286,7 +286,7 @@ h2 { font-size: 21px; }
 .roster header span { margin-left: auto; }
 #setup .controls { grid-area: controls; }
 #add-team { margin-left: auto; font-size: 14px; padding: 8px 12px; background: #393462; border: 1px solid #726e9a; }
-#players, #teams { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #615d87 transparent; }
+#players, #teams, #skill { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #615d87 transparent; }
 #players {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(58px, 1fr));
@@ -334,13 +334,23 @@ h2 { font-size: 21px; }
   border-radius: 14px;
   box-shadow: 0 5px #0d0926aa;
 }
-#profile h2 { margin-right: auto; }
+#profile h2 { margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#profile .upload, #profile .clear { flex: none; white-space: nowrap; }
 #profile dl { display: grid; grid-template-columns: repeat(4, 1fr); margin: 16px 0; }
 #profile dl div + div { border-left: 1px solid #3b395e; padding-left: 13px; }
 #profile dt { color: #bdbad7; font-size: 13px; }
 #profile dd { font-size: 21px; margin: 3px 0 0; font-weight: 800; }
-#profile h3 { color: #ffda49; font-size: 14px; }
-#skill { margin: 6px 0 0; font-size: 14px; color: #d7d6eb; line-height: 1.6; white-space: pre-line; }
+#profile h3 { color: #ffda49; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#skill {
+  margin: 6px 0 0;
+  height: calc(5 * 1.6em);
+  padding-right: 4px;
+  font-size: 14px;
+  color: #d7d6eb;
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
 #teams { flex: 1 1 0; min-height: 0; padding: 4px 4px 8px; }
 #teams .team + .team { margin-top: 16px; }
 #teams .team.drop-target { border-color: var(--team); box-shadow: 0 0 0 2px var(--team); background: #282846; }

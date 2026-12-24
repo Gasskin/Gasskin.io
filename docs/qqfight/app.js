@@ -101,8 +101,10 @@ function selectPlayer(player) {
   clear.hidden = !player.photo;
   for (const stat of profile.querySelectorAll('dd')) stat.textContent = player[stat.id].toFixed(1);
   profile.querySelector('h3').textContent = [player.skillName || '普攻', player.role].filter(Boolean).join(' · ');
-  profile.querySelector('#skill').textContent = player.skillDescription ||
+  const skill = profile.querySelector('#skill');
+  skill.textContent = player.skillDescription ||
     '撞上敌人时造成 ' + player.attack.toFixed(1) + ' 点伤害。穿过队友时不会造成伤害。';
+  skill.scrollTop = 0;
   for (const button of list.querySelectorAll('.add-player')) button.textContent = '＋ 加入' + player.name;
 }
 
