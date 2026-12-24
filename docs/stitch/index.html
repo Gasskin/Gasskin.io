@@ -11,9 +11,22 @@
     <!-- 左侧控制与图片列表栏 -->
     <aside class="sidebar">
       <header class="sidebar-header">
+        <svg width="30" height="30" viewBox="0 0 30 30" fill="currentColor" aria-hidden="true">
+          <rect width="30" height="30" rx="8"/>
+          <path d="M7 8a1 1 0 0 1 1-1h5v16H8a1 1 0 0 1-1-1zm8-1h7a1 1 0 0 1 1 1v6h-8z" fill="white"/>
+          <rect x="15" y="16" width="8" height="7" rx="1" fill="white" opacity=".6"/>
+        </svg>
         <h1>图片拼接</h1>
-        <p class="subtitle">多图按行列拼接为无损 PNG 大图</p>
+        <span>STITCH</span>
       </header>
+
+      <label class="mode-field">
+        基准模式
+        <select id="modeInput" autocomplete="off">
+          <option value="grid" selected>以最大图片为准</option>
+          <option value="free">自由视图</option>
+        </select>
+      </label>
 
       <div class="sidebar-scroll">
         <!-- 上传区域 -->
@@ -24,9 +37,11 @@
           </div>
           <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="点击或拖拽上传图片">
             <input type="file" id="fileInput" accept="image/*" multiple hidden />
-            <div class="dropzone-icon">🖼️</div>
-            <div class="dropzone-text">点击选择 / 拖拽图片到此处</div>
-            <div class="dropzone-hint">支持继续追加 · 支持 Ctrl+V 粘贴图片</div>
+            <div class="dropzone-text">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>
+              选择图片
+            </div>
+            <div class="dropzone-hint">支持拖入或 Ctrl + V 粘贴</div>
           </div>
 
           <!-- 图片列表工具栏 -->
@@ -42,9 +57,9 @@
 
         <!-- 布局与间距设置 -->
         <section class="panel">
-          <h2>拼接设置</h2>
+          <h2>布局设置</h2>
 
-          <div class="form-grid-2">
+          <div class="grid-fields grid-only">
             <label class="field">
               <span class="field-label">行数</span>
               <input type="number" id="rowsInput" min="1" max="100" step="1" value="1" />
@@ -53,24 +68,19 @@
               <span class="field-label">列数</span>
               <input type="number" id="colsInput" min="1" max="100" step="1" value="1" />
             </label>
-          </div>
-
-          <div class="field-row-between" style="margin-top: 12px;">
-            <label class="field flex-1">
-              <span class="field-label">图片间距 (px)</span>
+            <label class="field">
+              <span class="field-label">间距 (px)</span>
               <input type="number" id="gapInput" min="0" max="2000" step="1" value="0" />
             </label>
           </div>
 
-          <label class="checkbox-field">
+          <label class="checkbox-field grid-only">
             <input type="checkbox" id="outerMarginInput" />
             <span>间距同时添加到外边缘</span>
           </label>
 
-          <div class="divider"></div>
-
           <div class="color-group">
-            <div class="color-field">
+            <div class="color-field grid-only">
               <span class="field-label">间距颜色</span>
               <div class="color-control">
                 <input type="color" id="gapColorPicker" value="#ffffff" aria-label="选择间距颜色" />
@@ -79,20 +89,21 @@
             </div>
 
             <div class="color-field">
-              <span class="field-label">补充像素颜色</span>
+              <span class="field-label"><span class="grid-only">补充像素颜色</span><span class="free-only">背景颜色</span></span>
               <div class="color-control">
                 <input type="color" id="padColorPicker" value="#ffffff" aria-label="选择补充像素颜色" />
                 <input type="text" id="padColorHex" value="#ffffff" maxlength="7" spellcheck="false" aria-label="补充像素颜色十六进制值" />
               </div>
             </div>
           </div>
-          <p class="field-note">尺寸不足基准的图片将居中放置并向四周补充像素；空格子同样以补充像素颜色填充。</p>
+          <p class="field-note grid-only">每格取最大宽高，原图居中，空白处填色。</p>
+          <p class="field-note free-only">拖动图片自动吸附边缘和中心线，按住 Alt 暂停吸附。拖动空白处可平移，按住 Shift 可从图片上平移。</p>
         </section>
       </div>
 
       <!-- 底部导出操作 -->
       <footer class="sidebar-footer">
-        <button type="button" class="btn btn-primary" id="downloadBtn" disabled>下载 PNG 大图</button>
+        <button type="button" class="btn btn-primary" id="downloadBtn" disabled>下载 PNG</button>
         <button type="button" class="btn btn-secondary" id="copyBtn" disabled>复制到剪贴板</button>
       </footer>
     </aside>
@@ -105,19 +116,20 @@
             <span class="metric-label">输出尺寸</span>
             <span class="metric-value" id="metricOutput">—</span>
           </div>
-          <div class="metric-item">
+          <div class="metric-item grid-only">
             <span class="metric-label">单格基准</span>
             <span class="metric-value" id="metricCell">—</span>
           </div>
           <div class="metric-item">
-            <span class="metric-label">网格槽位</span>
+            <span class="metric-label grid-only">网格槽位</span>
+            <span class="metric-label free-only">拼接图片</span>
             <span class="metric-value" id="metricSlots">—</span>
           </div>
         </div>
 
         <div class="zoom-controls">
           <button type="button" class="btn btn-ghost btn-sm" id="zoomOutBtn" title="缩小">−</button>
-          <span class="zoom-label" id="zoomLabel">适应</span>
+          <span class="zoom-label" id="zoomLabel">—</span>
           <button type="button" class="btn btn-ghost btn-sm" id="zoomInBtn" title="放大">+</button>
           <button type="button" class="btn btn-ghost btn-sm" id="zoomFitBtn" title="适应窗口">适应</button>
           <button type="button" class="btn btn-ghost btn-sm" id="zoom100Btn" title="100% 原始像素">1:1</button>
@@ -130,12 +142,29 @@
       <!-- 画布预览视口 -->
       <div class="viewport" id="viewport">
         <div class="empty-state" id="emptyState">
-          <div class="empty-icon">🧩</div>
-          <h2>等待上传图片</h2>
-          <p>在左侧上传、拖拽或直接按 <kbd>Ctrl+V</kbd> 粘贴图片开始拼接</p>
+          <svg class="empty-icon" width="148" height="108" viewBox="0 0 148 108" fill="none" aria-hidden="true">
+            <g transform="rotate(-12 58 56)">
+              <rect x="15" y="20" width="86" height="68" rx="10" fill="#e4e7ff" stroke="#b0b9fc"/>
+              <path d="M24 73l19-24 22 30H29a5 5 0 0 1-5-5Z" fill="#bdc5fb"/>
+            </g>
+            <g transform="rotate(8 88 57)">
+              <rect x="44" y="22" width="88" height="70" rx="10" fill="white" stroke="#b0b9fc"/>
+              <rect x="52" y="30" width="72" height="54" rx="5" fill="#eff1ff"/>
+              <circle cx="71" cy="46" r="6" fill="#ffbf73"/>
+              <path d="M52 76l16-16 24 24H57a5 5 0 0 1-5-5Z" fill="#adb6ff"/>
+              <path d="M74 84l29-36 21 24v7a5 5 0 0 1-5 5Z" fill="#7685f7"/>
+            </g>
+            <path d="M111 5v12m-6-6h12" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+          <h2>拖入图片开始拼接</h2>
+          <p>也可以<button type="button" id="chooseBtn">选择文件</button>或按 <kbd>Ctrl + V</kbd> 粘贴</p>
         </div>
         <div class="canvas-stage" id="canvasStage" hidden>
           <canvas id="previewCanvas"></canvas>
+          <div id="selection" hidden>
+            <div id="guideX" hidden></div>
+            <div id="guideY" hidden></div>
+          </div>
         </div>
       </div>
     </main>

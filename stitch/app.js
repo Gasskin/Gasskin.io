@@ -19,7 +19,6 @@
     zoom: 1,
     panX: 0,
     panY: 0,
-    previewScale: 1,
     lastLayout: null,
   };
 
@@ -33,6 +32,7 @@
   const clearAllBtn = document.getElementById('clearAllBtn');
   const imageList = document.getElementById('imageList');
 
+  const modeInput = document.getElementById('modeInput');
   const rowsInput = document.getElementById('rowsInput');
   const colsInput = document.getElementById('colsInput');
   const gapInput = document.getElementById('gapInput');
@@ -54,6 +54,9 @@
   const emptyState = document.getElementById('emptyState');
   const canvasStage = document.getElementById('canvasStage');
   const previewCanvas = document.getElementById('previewCanvas');
+  const selection = document.getElementById('selection');
+  const guideX = document.getElementById('guideX');
+  const guideY = document.getElementById('guideY');
 
   const zoomOutBtn = document.getElementById('zoomOutBtn');
   const zoomInBtn = document.getElementById('zoomInBtn');
@@ -64,6 +67,7 @@
 
   let toastTimer = null;
   let dragSrcIndex = null;
+  let drag = null;
 
   function showToast(msg) {
     toastEl.textContent = msg;
@@ -140,6 +144,10 @@
     }
 
     state.images.push(...loaded);
+    if (modeInput.value === 'free') {
+      state.zoomMode = 'fit';
+      placeNewImages();
+    }
 
     // 首次添加图片且用户未手动改过行列时，自动设置合适的初始网格
     if (wasEmpty || !state.userEditedGrid) {
@@ -159,6 +167,7 @@
   function removeImage(index) {
     const [removed] = state.images.splice(index, 1);
     if (removed) URL.revokeObjectURL(removed.url);
+    if (modeInput.value === 'free') state.zoomMode = 'fit';
     if (state.images.length === 0) {
       state.userEditedGrid = false;
       state.rows = 1;
@@ -182,9 +191,49 @@
     renderAll();
   }
 
+  function freeBounds() {
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    for (const item of state.images) {
+      if (item.x === undefined) continue;
+      left = Math.min(left, item.x);
+      top = Math.min(top, item.y);
+      right = Math.max(right, item.x + item.width);
+      bottom = Math.max(bottom, item.y + item.height);
+    }
+    return { left, top, right, bottom };
+  }
+
+  // 仅排列尚未进入过自由视图的图片，已有坐标随图片保留。
+  function placeNewImages() {
+    const pending = state.images.filter(item => item.x === undefined);
+    if (!pending.length) return;
+    const columns = Math.ceil(Math.sqrt(pending.length));
+    const { left, bottom } = pending.length === state.images.length ? { left: 0, bottom: 0 } : freeBounds();
+    let x = left, y = bottom, rowHeight = 0;
+    pending.forEach((item, i) => {
+      if (i && i % columns === 0) {
+        x = left;
+        y += rowHeight;
+        rowHeight = 0;
+      }
+      item.x = x;
+      item.y = y;
+      x += item.width;
+      rowHeight = Math.max(rowHeight, item.height);
+    });
+  }
+
   function computeLayout() {
     const totalImages = state.images.length;
     if (totalImages === 0) return null;
+
+    if (modeInput.value === 'free') {
+      const { left, top, right, bottom } = freeBounds();
+      return {
+        free: true, left, top, totalW: right - left, totalH: bottom - top,
+        activeImages: state.images, slots: totalImages, activeCount: totalImages,
+      };
+    }
 
     const rows = state.rows;
     const cols = state.cols;
@@ -219,10 +268,6 @@
       outer,
       totalW,
       totalH,
-      exceedsLimit:
-        totalW > MAX_CANVAS_DIM ||
-        totalH > MAX_CANVAS_DIM ||
-        totalW * totalH > MAX_CANVAS_PIXELS,
     };
   }
 
@@ -234,7 +279,23 @@
 
     const ctx = canvas.getContext('2d', { alpha: false });
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    ctx.imageSmoothingQuality = drag?.item && canvas === previewCanvas ? 'low' : 'high';
+
+    if (layout.free) {
+      ctx.fillStyle = state.padColor;
+      ctx.fillRect(0, 0, w, h);
+      for (const item of layout.activeImages) {
+        const x = item.x - layout.left;
+        const y = item.y - layout.top;
+        // 相邻图片的公共边只舍入到同一像素，避免缩略预览出现缝隙。
+        const sx = Math.round(x * w / layout.totalW);
+        const sy = Math.round(y * h / layout.totalH);
+        const ex = Math.round((x + item.width) * w / layout.totalW);
+        const ey = Math.round((y + item.height) * h / layout.totalH);
+        ctx.drawImage(item.img, sx, sy, ex - sx, ey - sy);
+      }
+      return;
+    }
 
     // 1. 整体填充间距颜色（同时作为外边缘色）
     ctx.fillStyle = state.gapColor;
@@ -374,30 +435,26 @@
 
   function updateZoomTransform() {
     const layout = state.lastLayout;
+    zoomFitBtn.classList.toggle('active', !!layout && state.zoomMode === 'fit');
     if (!layout) {
-      zoomLabel.textContent = '适应';
+      zoomLabel.textContent = '—';
       viewport.classList.remove('pannable');
       return;
     }
 
-    const vw = Math.max(100, viewport.clientWidth - 40);
-    const vh = Math.max(100, viewport.clientHeight - 40);
-
-    let displayScale;
     if (state.zoomMode === 'fit') {
-      displayScale = Math.min(vw / layout.totalW, vh / layout.totalH, 1);
-      state.zoom = displayScale;
+      const vw = Math.max(100, viewport.clientWidth - 40);
+      const vh = Math.max(100, viewport.clientHeight - 40);
+      state.zoom = Math.min(vw / layout.totalW, vh / layout.totalH, 1);
       state.panX = 0;
       state.panY = 0;
-      zoomLabel.textContent = `适应 (${Math.round(displayScale * 100)}%)`;
-    } else {
-      displayScale = state.zoom;
-      zoomLabel.textContent = `${Math.round(displayScale * 100)}%`;
     }
 
-    const cssScale = displayScale / state.previewScale;
-    canvasStage.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${cssScale})`;
-    viewport.classList.toggle('pannable', state.zoomMode === 'manual');
+    zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+    previewCanvas.style.width = `${layout.totalW * state.zoom}px`;
+    previewCanvas.style.height = `${layout.totalH * state.zoom}px`;
+    canvasStage.style.transform = `translate(${state.panX}px, ${state.panY}px)`;
+    viewport.classList.toggle('pannable', layout.free || state.zoomMode === 'manual');
   }
 
   function renderPreview(layout) {
@@ -422,15 +479,15 @@
     copyBtn.disabled = false;
 
     metricOutput.textContent = `${layout.totalW} × ${layout.totalH} px`;
-    metricCell.textContent = `${layout.cellW} × ${layout.cellH} px`;
-    metricSlots.textContent = `${layout.activeCount} / ${layout.slots} 格`;
+    metricCell.textContent = layout.free ? '—' : `${layout.cellW} × ${layout.cellH} px`;
+    metricSlots.textContent = layout.free ? `${layout.activeCount} 张` : `${layout.activeCount} / ${layout.slots} 格`;
 
     const warnings = [];
     if (layout.excludedCount > 0) {
       warnings.push(`当前网格为 ${layout.rows}×${layout.cols}（共 ${layout.slots} 格），已上传 ${layout.totalImages} 张图片，末尾 ${layout.excludedCount} 张未包含在内。`);
     }
-    if (layout.exceedsLimit) {
-      warnings.push(`最终输出尺寸（${layout.totalW} × ${layout.totalH} px）接近或超出浏览器 Canvas 上限，导出可能失败，建议减少行列或图片尺寸。`);
+    if (Math.max(layout.totalW, layout.totalH) > MAX_CANVAS_DIM || layout.totalW * layout.totalH > MAX_CANVAS_PIXELS) {
+      warnings.push('输出尺寸可能超出浏览器画布上限，请缩小拼接范围或图片尺寸。');
     }
     if (warnings.length > 0) {
       warningBar.textContent = '⚠ ' + warnings.join(' ');
@@ -441,8 +498,7 @@
 
     // 预览画布限制最大边长，确保实时交互流畅；导出时仍使用 1:1 原始像素
     const maxDim = Math.max(layout.totalW, layout.totalH);
-    const previewScale = maxDim > MAX_PREVIEW_DIM ? MAX_PREVIEW_DIM / maxDim : 1;
-    state.previewScale = previewScale;
+    const previewScale = Math.min(1, MAX_PREVIEW_DIM / maxDim, drag?.item ? state.zoom : 1);
 
     drawStitchedCanvas(previewCanvas, layout, previewScale);
     updateZoomTransform();
@@ -487,7 +543,8 @@
       const now = new Date();
       const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`;
       a.href = url;
-      a.download = `stitch_${layout.rows}x${layout.cols}_${layout.totalW}x${layout.totalH}_${stamp}.png`;
+      const mode = layout.free ? 'free' : `${layout.rows}x${layout.cols}`;
+      a.download = `stitch_${mode}_${layout.totalW}x${layout.totalH}_${stamp}.png`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -518,6 +575,7 @@
   }
 
   // ── 上传交互 ──
+  document.getElementById('chooseBtn').addEventListener('click', () => fileInput.click());
   dropzone.addEventListener('click', () => fileInput.click());
   dropzone.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -605,6 +663,14 @@
   });
 
   // ── 参数输入事件 ──
+  modeInput.addEventListener('change', () => {
+    const free = modeInput.value === 'free';
+    document.body.classList.toggle('free', free);
+    state.zoomMode = 'fit';
+    if (free) placeNewImages();
+    renderAll();
+  });
+
   rowsInput.addEventListener('input', () => {
     state.userEditedGrid = true;
     state.rows = clampInt(rowsInput.value, 1, 100, 1);
@@ -687,41 +753,95 @@
   viewport.addEventListener('wheel', (e) => {
     if (!state.lastLayout) return;
     e.preventDefault();
+    if (drag) return;
     const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
     setManualZoom(state.zoom * factor);
   }, { passive: false });
 
-  let isPanning = false;
-  let panStartX = 0;
-  let panStartY = 0;
-  let panOriginX = 0;
-  let panOriginY = 0;
+  // 每个方向独立选择最近的边缘或中心线，容差按屏幕像素计算。
+  function snapAxis(item, axis, size, value, guide, disabled) {
+    guide.hidden = true;
+    if (disabled) return value;
+    let distance = 7 / state.zoom;
+    let result = value, line;
+    function match(target, offset) {
+      const delta = Math.abs(target - offset - value);
+      if (delta >= distance) return;
+      distance = delta;
+      result = Math.round(target - offset);
+      line = target;
+    }
+    for (const other of state.images) {
+      if (other === item) continue;
+      const start = other[axis];
+      const end = start + other[size];
+      match(start, item[size]);
+      match(end, 0);
+      match(start, 0);
+      match(end, item[size]);
+      match((start + end) / 2, item[size] / 2);
+    }
+    if (line !== undefined) {
+      guide.hidden = false;
+      guide.style[axis === 'x' ? 'left' : 'top'] = `${(line - result) * state.zoom}px`;
+    }
+    return result;
+  }
 
   viewport.addEventListener('pointerdown', (e) => {
-    if (!state.lastLayout || state.zoomMode !== 'manual' || e.button !== 0) return;
-    isPanning = true;
-    panStartX = e.clientX;
-    panStartY = e.clientY;
-    panOriginX = state.panX;
-    panOriginY = state.panY;
+    const layout = state.lastLayout;
+    if (!layout || drag || e.button !== 0 || (!layout.free && state.zoomMode !== 'manual')) return;
+    let item;
+    if (layout.free && !e.shiftKey) {
+      const rect = previewCanvas.getBoundingClientRect();
+      const x = layout.left + (e.clientX - rect.left) / state.zoom;
+      const y = layout.top + (e.clientY - rect.top) / state.zoom;
+      item = state.images.findLast(img =>
+        x >= img.x && x < img.x + img.width && y >= img.y && y < img.y + img.height);
+    }
+    drag = {
+      id: e.pointerId, item, layout, startX: e.clientX, startY: e.clientY,
+      x: item?.x, y: item?.y, panX: state.panX, panY: state.panY,
+    };
     viewport.classList.add('panning');
     viewport.setPointerCapture(e.pointerId);
   });
 
   viewport.addEventListener('pointermove', (e) => {
-    if (!isPanning) return;
-    state.panX = panOriginX + (e.clientX - panStartX);
-    state.panY = panOriginY + (e.clientY - panStartY);
-    updateZoomTransform();
+    if (drag?.id !== e.pointerId) return;
+    const { item, layout } = drag;
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    state.zoomMode = 'manual';
+    if (!item) {
+      state.panX = drag.panX + dx;
+      state.panY = drag.panY + dy;
+      updateZoomTransform();
+      return;
+    }
+
+    item.x = snapAxis(item, 'x', 'width', drag.x + Math.round(dx / state.zoom), guideX, e.altKey);
+    item.y = snapAxis(item, 'y', 'height', drag.y + Math.round(dy / state.zoom), guideY, e.altKey);
+    const next = computeLayout();
+    // 画布始终以中心定位，补偿包围盒中心的变化，保持其余图片不动。
+    state.panX = drag.panX + (next.left - layout.left + (next.totalW - layout.totalW) / 2) * state.zoom;
+    state.panY = drag.panY + (next.top - layout.top + (next.totalH - layout.totalH) / 2) * state.zoom;
+    selection.hidden = false;
+    selection.style.left = `${(item.x - next.left) * state.zoom}px`;
+    selection.style.top = `${(item.y - next.top) * state.zoom}px`;
+    selection.style.width = `${item.width * state.zoom}px`;
+    selection.style.height = `${item.height * state.zoom}px`;
+    renderPreview(next);
   });
 
-  const endPan = () => {
-    if (!isPanning) return;
-    isPanning = false;
+  viewport.addEventListener('lostpointercapture', (e) => {
+    if (drag?.id !== e.pointerId) return;
+    const moved = !selection.hidden;
+    drag = null;
+    selection.hidden = true;
     viewport.classList.remove('panning');
-  };
-  viewport.addEventListener('pointerup', endPan);
-  viewport.addEventListener('pointercancel', endPan);
+    if (moved) renderPreview(computeLayout());
+  });
 
   window.addEventListener('resize', () => {
     if (state.zoomMode === 'fit') {
