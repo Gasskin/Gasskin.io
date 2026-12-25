@@ -355,6 +355,29 @@ input[type="text"]:focus {
   cursor: pointer;
 }
 
+.ratio-row {
+  display: grid;
+  grid-template-columns: 1fr 64px auto 64px;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.ratio-row .checkbox-field {
+  margin: 0;
+}
+
+.ratio-row input[type="number"] {
+  padding: 6px 4px;
+  text-align: center;
+  appearance: textfield;
+}
+
+.ratio-row input:disabled {
+  color: var(--muted);
+  background: var(--bg);
+}
+
 .color-group {
   margin-top: 16px;
   display: flex;

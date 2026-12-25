@@ -13,6 +13,8 @@
     userEditedGrid: false,
     gap: 0,
     outerMargin: false,
+    ratioWidth: 16,
+    ratioHeight: 9,
     gapColor: '#ffffff',
     padColor: '#ffffff',
     zoomMode: 'fit', // 'fit' | 'manual'
@@ -37,6 +39,10 @@
   const colsInput = document.getElementById('colsInput');
   const gapInput = document.getElementById('gapInput');
   const outerMarginInput = document.getElementById('outerMarginInput');
+  const lockRatio = document.getElementById('lockRatio');
+  const ratioWidth = document.getElementById('ratioWidth');
+  const ratioHeight = document.getElementById('ratioHeight');
+  const ratioNote = document.getElementById('ratioNote');
   const gapColorPicker = document.getElementById('gapColorPicker');
   const gapColorHex = document.getElementById('gapColorHex');
   const padColorPicker = document.getElementById('padColorPicker');
@@ -223,6 +229,24 @@
     });
   }
 
+  function canvasBounds(width, height, left = 0, top = 0) {
+    if (!lockRatio.checked) return { totalW: width, totalH: height, left, top };
+
+    // 先约分，再取能容纳全部内容的最小整数倍，保证输出像素严格符合比例。
+    let a = state.ratioWidth, b = state.ratioHeight;
+    while (b) [a, b] = [b, a % b];
+    const unitW = state.ratioWidth / a;
+    const unitH = state.ratioHeight / a;
+    const units = Math.ceil(Math.max(width / unitW, height / unitH));
+    const totalW = units * unitW;
+    const totalH = units * unitH;
+    return {
+      totalW, totalH,
+      left: left - Math.floor((totalW - width) / 2),
+      top: top - Math.floor((totalH - height) / 2),
+    };
+  }
+
   function computeLayout() {
     const totalImages = state.images.length;
     if (totalImages === 0) return null;
@@ -230,7 +254,8 @@
     if (modeInput.value === 'free') {
       const { left, top, right, bottom } = freeBounds();
       return {
-        free: true, left, top, totalW: right - left, totalH: bottom - top,
+        free: true,
+        ...canvasBounds(right - left, bottom - top, left, top),
         activeImages: state.images, slots: totalImages, activeCount: totalImages,
       };
     }
@@ -266,8 +291,7 @@
       cellH,
       gap,
       outer,
-      totalW,
-      totalH,
+      ...canvasBounds(totalW, totalH),
     };
   }
 
@@ -308,8 +332,8 @@
     // 2. 逐格绘制：先填补充像素颜色（空格子等价于 0x0 图，也填充该色），再居中绘制原图
     for (let r = 0; r < layout.rows; r++) {
       for (let c = 0; c < layout.cols; c++) {
-        const cellX = startOffset + c * stepX;
-        const cellY = startOffset + r * stepY;
+        const cellX = startOffset + c * stepX - layout.left;
+        const cellY = startOffset + r * stepY - layout.top;
 
         const sx = Math.round(cellX * scale);
         const sy = Math.round(cellY * scale);
@@ -701,6 +725,26 @@
     state.outerMargin = outerMarginInput.checked;
     renderPreview(computeLayout());
   });
+
+  lockRatio.addEventListener('change', () => {
+    ratioWidth.disabled = !lockRatio.checked;
+    ratioHeight.disabled = !lockRatio.checked;
+    ratioNote.hidden = !lockRatio.checked;
+    state.zoomMode = 'fit';
+    renderPreview(computeLayout());
+  });
+
+  for (const input of [ratioWidth, ratioHeight]) {
+    input.addEventListener('input', () => {
+      if (!input.validity.valid) return;
+      state[input.id] = input.valueAsNumber;
+      state.zoomMode = 'fit';
+      renderPreview(computeLayout());
+    });
+    input.addEventListener('blur', () => {
+      input.value = String(state[input.id]);
+    });
+  }
 
   function bindColorPair(picker, hexInput, key) {
     picker.addEventListener('input', () => {

@@ -79,6 +79,17 @@
             <span>间距同时添加到外边缘</span>
           </label>
 
+          <div class="ratio-row">
+            <label class="checkbox-field">
+              <input type="checkbox" id="lockRatio" />
+              锁定画布比例
+            </label>
+            <input type="number" id="ratioWidth" aria-label="画布宽度比例" min="1" max="16384" value="16" required disabled />
+            <span>:</span>
+            <input type="number" id="ratioHeight" aria-label="画布高度比例" min="1" max="16384" value="9" required disabled />
+          </div>
+          <p class="field-note" id="ratioNote" hidden>保留原图尺寸，用<span class="grid-only">间距颜色</span><span class="free-only">背景颜色</span>补齐画布。</p>
+
           <div class="color-group">
             <div class="color-field grid-only">
               <span class="field-label">间距颜色</span>
