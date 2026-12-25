@@ -39,6 +39,7 @@
   const colsInput = document.getElementById('colsInput');
   const gapInput = document.getElementById('gapInput');
   const outerMarginInput = document.getElementById('outerMarginInput');
+  const preventOverlap = document.getElementById('preventOverlap');
   const lockRatio = document.getElementById('lockRatio');
   const ratioWidth = document.getElementById('ratioWidth');
   const ratioHeight = document.getElementById('ratioHeight');
@@ -227,6 +228,43 @@
       x += item.width;
       rowHeight = Math.max(rowHeight, item.height);
     });
+  }
+
+  // 合并相交的禁放区间。端点可以贴边，恰好容纳图片的空隙要保留。
+  function nearestEdge(value, ranges) {
+    ranges.sort((a, b) => a[0] - b[0]);
+    let [start, end] = ranges[0];
+    for (const [lo, hi] of ranges) {
+      if (lo >= end) {
+        if (end > value) break;
+        start = lo;
+      }
+      end = Math.max(end, hi);
+    }
+    return value - start < end - value ? start : end;
+  }
+
+  function separateImage(item) {
+    const horizontal = [], vertical = [];
+    let overlaps = false;
+    for (const other of state.images) {
+      if (other === item) continue;
+      const left = other.x - item.width, right = other.x + other.width;
+      const top = other.y - item.height, bottom = other.y + other.height;
+      const crossesX = item.x > left && item.x < right;
+      const crossesY = item.y > top && item.y < bottom;
+      if (crossesY) horizontal.push([left, right]);
+      if (crossesX) vertical.push([top, bottom]);
+      if (crossesX && crossesY) overlaps = true;
+    }
+    if (!overlaps) return false;
+
+    // 只修正位移较小的方向，另一方向仍可沿边滑动。
+    const x = nearestEdge(item.x, horizontal);
+    const y = nearestEdge(item.y, vertical);
+    if (Math.abs(x - item.x) <= Math.abs(y - item.y)) item.x = x;
+    else item.y = y;
+    return true;
   }
 
   function canvasBounds(width, height, left = 0, top = 0) {
@@ -726,6 +764,19 @@
     renderPreview(computeLayout());
   });
 
+  preventOverlap.addEventListener('change', () => {
+    if (!preventOverlap.checked) return;
+    let moved = false;
+    for (let i = state.images.length - 1; i >= 0; i--) {
+      if (separateImage(state.images[i])) moved = true;
+    }
+    if (moved) {
+      state.zoomMode = 'fit';
+      renderPreview(computeLayout());
+      showToast('已自动分开重叠的图片');
+    }
+  });
+
   lockRatio.addEventListener('change', () => {
     ratioWidth.disabled = !lockRatio.checked;
     ratioHeight.disabled = !lockRatio.checked;
@@ -864,8 +915,14 @@
       return;
     }
 
-    item.x = snapAxis(item, 'x', 'width', drag.x + Math.round(dx / state.zoom), guideX, e.altKey);
-    item.y = snapAxis(item, 'y', 'height', drag.y + Math.round(dy / state.zoom), guideY, e.altKey);
+    const x = snapAxis(item, 'x', 'width', drag.x + Math.round(dx / state.zoom), guideX, e.altKey);
+    const y = snapAxis(item, 'y', 'height', drag.y + Math.round(dy / state.zoom), guideY, e.altKey);
+    item.x = x;
+    item.y = y;
+    if (preventOverlap.checked && separateImage(item)) {
+      if (item.x !== x) guideX.hidden = true;
+      if (item.y !== y) guideY.hidden = true;
+    }
     const next = computeLayout();
     // 画布始终以中心定位，补偿包围盒中心的变化，保持其余图片不动。
     state.panX = drag.panX + (next.left - layout.left + (next.totalW - layout.totalW) / 2) * state.zoom;
