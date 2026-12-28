@@ -2,10 +2,10 @@ const side = 4;
 const crops = {
   cabbage: {name: '白菜', price: 5, skill: '收获后，身价永久 +2'},
   pepper: {name: '辣椒', price: 2, skill: '下一株售价 ×2'},
-  carrot: {name: '胡萝卜', price: 4, skill: '收获时，邻菜早熟 1 天'},
+  carrot: {name: '胡萝卜', price: 4, skill: '收获时，共边的菜早熟 1 天'},
   melon: {name: '西瓜', price: 12, skill: '两天熟，留甜每天 +10'},
   garlic: {name: '大蒜', price: 2, skill: '复售上一株的售价'},
-  corn: {name: '玉米', price: 3, skill: '同串每多一株玉米 +3'}
+  corn: {name: '玉米', price: 3, skill: '本次每多收一株玉米 +3'}
 };
 
 function plant(type) {
@@ -17,11 +17,7 @@ function neighbors(i) {
     j >= 0 && j < side * side && Math.abs(i % side - j % side) <= 1);
 }
 
-function canPick(field, last, i) {
-  return field[i] && !field[i].wait && (last === undefined || neighbors(last).includes(i));
-}
-
-// 每次都从种下后的盘面重放路线，撤回时同时撤销催熟、翻倍与成长。
+// 每次都按选中顺序重新计算，撤回时同时撤销催熟、翻倍与成长。
 function harvest(field, route) {
   const next = field.map(p => p && {...p});
   const corn = route.filter(i => field[i].type === 'corn').length;
@@ -108,12 +104,12 @@ function popup(title, body, ok, confirm) {
 
 $('help').onclick = () => {
   popup('疯狂菜园手册', `<p>${finalDay} 天赚到 ${goal.max} 金币。每天拖一株菜苗到地里，也可以先点菜苗再点地块。可以换掉旧菜，已有菜时可以跳过种植。</p>
-    <p>点选或划过熟菜来连线。每一步只走共边的一格，可以转弯，不能斜跨、跳格或重复。胡萝卜催熟的菜也能接上。</p>
-    <p>选一株就能确认收菜，满 5 株整串翻倍。每天收一条路线，也可整天留菜。收后留根，次日再熟。西瓜需两天，熟着过夜最多增值 20。</p>
+    <p>点选任意位置的熟菜，也可以划过多株连续选择。按选中顺序结算，每株限选一次。胡萝卜只催熟与它共边的菜，刚催熟的菜也能选。</p>
+    <p>选一株就能确认收菜，满 5 株收益翻倍。每天收一次，也可整天留菜。收后留根，次日再熟。西瓜需两天，熟着过夜最多增值 20。</p>
     ${Object.entries(crops).map(([type, c]) => `<div class="line">${icon(type)}<b>${c.name}</b>${c.skill}</div>`).join('')}`, '知道了');
 };
 
-// 保留地块和贴纸节点，选路线时不打断手势或重播整片菜地的动画。
+// 保留地块和贴纸节点，选菜时不打断手势或重播整片菜地的动画。
 const plots = Array.from({length: side * side}, (_, i) => {
   const cell = document.createElement('button');
   cell.dataset.cell = i;
@@ -128,11 +124,12 @@ function showField() {
   plots.forEach((cell, i) => {
     const p = (field || garden)[i];
     const n = route.indexOf(i);
-    const ready = field && canPick(preview.next, route.at(-1), i);
     const wait = n >= 0 ? 0 : (preview?.next || garden)[i]?.wait;
+    const ready = field && n < 0 && wait === 0;
     const badge = n >= 0 ? n + 1 : p && field && p !== garden[i] ? '新' : '';
     const label = p ? crops[p.type].name + (wait ? `还差 ${wait} 天` : `售价 ${p.price}`) : '空地';
     cell.title = p ? label + ' · ' + crops[p.type].skill : label;
+    if (n >= 0) cell.title = `第 ${n + 1} 株 · ${cell.title}`;
     cell.setAttribute('aria-label', `第${Math.floor(i / side) + 1}行第${i % side + 1}列，${cell.title}`);
     cell.disabled = field ? !ready : !seed;
     if (ready) options++;
@@ -149,19 +146,6 @@ function showField() {
     cell.querySelector('small').innerHTML = value;
     cell.querySelector('.badge').textContent = badge;
   });
-  // 箭头以格子为坐标系，随棋盘一起投影，置于相邻两格的共边上。
-  const links = board.querySelectorAll('.link');
-  for (const [n, link] of links.entries()) {
-    if (n + 1 >= route.length) link.remove();
-  }
-  for (let n = links.length; n + 1 < route.length; n++) {
-    const i = route[n];
-    const link = document.createElement('i');
-    link.className = 'link';
-    link.style.gridArea = `${Math.floor(i / side) + 1} / ${i % side + 1} / span 1 / span 1`;
-    link.style.rotate = [1, side, -1, -side].indexOf(route[n + 1] - i) * 90 + 'deg';
-    board.append(link);
-  }
   return options;
 }
 
@@ -182,11 +166,11 @@ function render() {
   const options = showField();
   const count = route.length;
   $('pickHint').hidden = !field || (!options && !count);
-  $('pickHint').textContent = !count ? '点击或划过熟菜，选择路线' :
-    options ? '接着选绿格，或确认收菜' : '路线到头了，确认或撤回';
+  $('pickHint').textContent = !count ? '点选任意熟菜，安排顺序' :
+    options ? '继续选熟菜，或确认收菜' : '熟菜已选完，确认或撤回';
   const yesterday = receipts.at(-1);
   $('note').textContent = yesterday ? `昨天收了 ${yesterday.count} 株，赚了 ${yesterday.total} 金币` :
-    '共边的菜可以连起来，满 5 株整串翻倍！';
+    '收菜顺序由你定，满 5 株收益翻倍！';
   $('choices').hidden = !!field;
   $('summary').hidden = !field;
   if (!field) {
@@ -201,18 +185,18 @@ function render() {
     return;
   }
 
-  $('prompt').textContent = count ? `收菜路线 · ${count} 株` : options ? '从哪一株开始收？' : '今天还没有熟菜';
+  $('prompt').textContent = count ? `收菜顺序 · ${count} 株` : options ? '从哪一株开始收？' : '今天还没有熟菜';
   if (count) {
     const bonus = preview.multiplier > 1;
     $('summary').innerHTML = `<div class="chain">${route.map(i =>
       `<span title="${crops[field[i].type].name}" aria-label="${crops[field[i].type].name} +${preview.income[i]}">${icon(field[i].type)}<b>+${preview.income[i]}</b></span>`
     ).join('')}</div>
-      <p>${bonus ? '已达成 5 连，整串翻倍！' : options ? '可以转弯，满 5 株翻倍' : '只收选中的菜，其余留在地里'}</p>
+      <p>${bonus ? '已选满 5 株，收益翻倍！' : options ? '按选中顺序收菜，满 5 株翻倍' : '只收选中的菜，其余留在地里'}</p>
       <p class="total" aria-live="polite">${bonus ? preview.subtotal + ' × 2 = ' : '预计 +'}${preview.total} 金币</p>`;
   } else {
     $('summary').innerHTML = options ?
       `${seed ? `<div class="planted">${icon(seed)}<b>已种下${crops[seed].name}</b> · ${crops[seed].skill}</div>` : ''}
-      <p>从一株熟菜出发，沿共边地块连线。选一株也能确认，未选的留在地里。</p>` :
+      <p>任意位置的熟菜都能选，按点选顺序收获。选一株也能确认，未选的留在地里。</p>` :
       `<p>最快还有 ${Math.min(...field.filter(Boolean).map(p => p.wait))} 天成熟。可以重新种菜，或等它长大。</p>`;
   }
   $('actions').innerHTML = (count ? '<button class="primary" id="collect">确认收菜</button><button id="back">撤回一步</button>' :
@@ -256,7 +240,7 @@ function place(i, type) {
 }
 
 function appendCell(i) {
-  if (!field || busy || !canPick(preview.next, route.at(-1), i)) return;
+  if (!field || busy || plots[i].disabled) return;
   route.push(i);
   render();
   bounce(plots[i].querySelector('.veg'), .86);
@@ -271,14 +255,14 @@ $('choices').onclick = event => {
 
 board.onclick = event => {
   const cell = event.target.closest('.plot');
-  // 路线的指针操作由手势处理，保留键盘和辅助设备的点击。
+  // 收菜时的指针操作由手势处理，保留键盘和辅助设备的点击。
   if (!cell || cell.disabled || busy || (field && event.detail)) return;
   const i = Number(cell.dataset.cell);
   if (field) appendCell(i);
   else place(i, seed);
 };
 
-// 移动超过阈值才开始拖放或划线，抬手不结算路线。
+// 移动超过阈值才开始拖放或连选，抬手不结算。
 let drag;
 function cellAt(event) {
   return document.elementFromPoint(event.clientX, event.clientY)?.closest('.plot');

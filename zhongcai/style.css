@@ -183,24 +183,6 @@ progress::-moz-progress-bar { background: #57922d; border-radius: 99px; }
 }
 .plot.target { outline: 4px solid #fff; background-color: #86b630; }
 .picking .plot:disabled:not(.marked) .crop { opacity: .68; }
-.link {
-  position: absolute;
-  inset: 0;
-  translate: -30% -30%;
-  pointer-events: none;
-  z-index: 2;
-  filter: drop-shadow(1px 1px 1px #3e2400) drop-shadow(-1px -1px #784b0a);
-}
-.link::before {
-  content: '';
-  position: absolute;
-  left: 94%;
-  top: 38%;
-  width: 22%;
-  height: 24%;
-  background: #fff6bb;
-  clip-path: polygon(0 4%, 100% 50%, 0 96%);
-}
 .plot {
   position: relative;
   min-width: 0;
@@ -327,7 +309,6 @@ progress::-moz-progress-bar { background: #57922d; border-radius: 99px; }
   .plot:nth-child(3n) .veg { animation-delay: -.5s; }
   .plot:nth-child(3n + 1) .veg { animation-delay: -.9s; }
   .plot.pop .veg { animation-delay: 0s; }
-  .link::before { animation: connect .25s ease-out; }
   .panel li { transition: background-color .28s, color .28s; }
   .seed { animation: deal .32s ease-out backwards; }
   .seed:nth-child(2) { animation-delay: 55ms; }
@@ -365,7 +346,6 @@ progress::-moz-progress-bar { background: #57922d; border-radius: 99px; }
   @keyframes flap { to { transform: scaleX(.25); } }
   @keyframes bob { 50% { translate: 0 -7%; rotate: 4deg; } }
   @keyframes sway { from { rotate: -2deg; } to { rotate: 2deg; } }
-  @keyframes connect { from { translate: -80%; opacity: 0; } }
   @keyframes deal { from { translate: 0 .6em; rotate: -2deg; opacity: .3; } }
   @keyframes arrive { from { scale: .75; opacity: 0; } 64% { scale: 1.06; } }
 }
