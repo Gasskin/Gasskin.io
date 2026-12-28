@@ -56,64 +56,34 @@
             <g id="leaf" transform="translate(-474 -1046)"><use href="#farm" clip-path="url(#leafCut)"/></g>
             <g id="sprig"><use href="#leaf" x="32" y="-18"/></g>
 
-            <!-- 纸偶以双脚中点为原点，身体、脸、翅膀、脚各有自己的支点。 -->
-            <radialGradient id="fluff" cx=".38" cy=".25" r=".76">
-              <stop stop-color="#fff39d"/><stop offset=".65" stop-color="#ffda55"/><stop offset="1" stop-color="#ffb536"/>
-            </radialGradient>
-            <pattern id="fibers" width="150" height="150" patternUnits="userSpaceOnUse">
-              <image href="paper.webp" width="150" height="150"/>
-            </pattern>
-            <path id="belly" d="M-40-43Q-36-80-4-80Q32-82 39-49C54-4-49 1-40-43Z"/>
-            <path id="foot" d="M-4-17H5L8-4Q7 0 2-2Q-2 1-11-2Q-14-5-5-8Z"/>
-            <path id="wing" d="M-29-28Q-51-30-49-48Q-45-56-27-42Q-22-33-29-28" fill="#ffdc51" stroke="#ffed92" stroke-width="2"/>
-            <g id="chick">
-              <ellipse cy="-2" rx="36" ry="7" fill="#694524" opacity=".24"/>
-              <g class="hop">
-                <g fill="#e48723">
-                  <use class="step" href="#foot" x="-17"/>
-                  <use class="step other" href="#foot" x="17"/>
-                </g>
-                <g class="peck">
-                  <path d="M-13-75Q-23-99-7-91L-1-85Q16-104 12-81L9-75" fill="#fa9d27"/>
-                  <use href="#belly" y="3" fill="#bc682b"/>
-                  <use href="#belly" fill="url(#fluff)"/>
-                  <use href="#belly" fill="url(#fibers)" opacity=".24" style="mix-blend-mode:multiply"/>
-                  <use class="wing" href="#wing"/>
-                  <g transform="scale(-1 1)"><use class="wing" href="#wing"/></g>
-                  <g class="look">
-                    <ellipse cx="-20" cy="-42" rx="8" ry="6" fill="#ff9960"/>
-                    <ellipse cx="20" cy="-42" rx="8" ry="6" fill="#ff9960"/>
-                    <path d="M-8-45Q0-54 8-45Q1-34-8-45" fill="#d96c16"/>
-                    <ellipse cy="-46" rx="8" ry="4" fill="#ff9719"/>
-                    <g class="blink" fill="#572d17">
-                      <circle cx="-13" cy="-53" r="5.5"/><circle cx="13" cy="-53" r="5.5"/>
-                      <circle cx="-14.5" cy="-55" r="1.6" fill="white"/><circle cx="11.5" cy="-55" r="1.6" fill="white"/>
-                    </g>
-                  </g>
-                </g>
-              </g>
-            </g>
+            <!-- 直接复用原画里两种朝向的整只小鸡。 -->
+            <clipPath id="backChick"><path d="M804 25H897V103L876 118V130H804Z"/></clipPath>
+            <clipPath id="frontChick"><path d="M225 974H242Q247 959 264 954L262 944Q261 936 275 943Q290 932 291 941L290 953Q298 955 304 961L327 976V1011L310 1040H232Z"/></clipPath>
+            <!-- 两只前排小鸡挪开时，用中间的栅栏补齐原图里被遮挡的边角。 -->
+            <clipPath id="picket"><path d="M304 943H349V976L342 982 304 958Z"/></clipPath>
           </defs>
+          <use href="#farm" clip-path="url(#picket)" transform="translate(-64 -34)"/>
+          <use href="#farm" clip-path="url(#picket)" transform="translate(76 35)"/>
           <use href="#farm" clip-path="url(#still)"/>
           <g class="crown" style="transform-origin:146px 366px"><use href="#farm" clip-path="url(#west)"/></g>
           <g class="crown" style="transform-origin:1080px 268px;animation-delay:-5.5s">
             <ellipse cx="971" cy="174" rx="50" ry="49" fill="#80aa20"/>
             <use href="#farm" clip-path="url(#oak)"/>
             <use href="#leaf" transform="translate(968 131) rotate(10) scale(1.06)"/>
-            <g transform="translate(1136 107) scale(.54)"><use class="sprig" href="#sprig"/></g>
+            <use href="#sprig" transform="translate(1136 107) scale(.54)"/>
           </g>
           <g class="crown" style="transform-origin:147px 897px;animation-delay:-.5s">
             <use href="#farm" clip-path="url(#nearLeft)"/>
-            <g transform="translate(102 815) scale(-.6 .6)"><use class="sprig" href="#sprig" style="animation-delay:-1.2s"/></g>
+            <use href="#sprig" transform="translate(102 815) scale(-.6 .6)"/>
           </g>
           <g class="crown" style="transform-origin:1223px 922px;animation-delay:-5.9s">
             <use href="#farm" clip-path="url(#nearRight)"/>
-            <g transform="translate(1180 831) scale(.57)"><use class="sprig" href="#sprig" style="animation-delay:-2.1s"/></g>
+            <use href="#sprig" transform="translate(1180 831) scale(.57)"/>
           </g>
-          <g transform="translate(842 121) scale(.88)"><use class="bird" href="#chick" style="--pace:9s;--lag:-3s"/></g>
-          <g transform="translate(882 173) scale(-.86 .86)"><use class="bird" href="#chick" style="--pace:7s;--lag:-1s"/></g>
-          <g transform="translate(279 1034)"><g class="cheer"><use class="bird" href="#chick" style="--pace:7.6s;--lag:-.1s"/></g></g>
-          <g transform="translate(372 1076) scale(-.96 .96)"><g class="cheer" style="--delay:.12s"><use class="bird" href="#chick" style="--pace:8.4s;--lag:-4.5s"/></g></g>
+          <g transform="translate(-16 0)"><use class="bird" href="#farm" clip-path="url(#backChick)" style="animation-delay:-1.2s"/></g>
+          <g transform="translate(56 51)"><use class="bird" href="#farm" clip-path="url(#backChick)" style="animation-delay:-3s"/></g>
+          <g class="cheer"><use class="bird" href="#farm" clip-path="url(#frontChick)"/></g>
+          <g class="cheer" transform="translate(98 42)" style="--delay:.12s"><use class="bird" href="#farm" clip-path="url(#frontChick)" style="animation-delay:-.52s"/></g>
           <g transform="translate(160 341)"><use href="#leaf" class="drift"/></g>
           <g transform="translate(1264 315)"><use href="#leaf" class="drift" style="animation-delay:-5.6s"/></g>
         </svg>

@@ -77,7 +77,6 @@ export function play(steps, events) {
       const scale = Math.max(.44, size / 102) * (1 - (1 - t) ** 12 + .22 * Math.sin(Math.min(t * 3, 1) * Math.PI));
       o.scale.set(scale);
       o.position.set(pos.x, pos.y - size * (lift + .67 * (1 - (1 - t) ** 3)));
-      o.rotation = -.13 * (1 - t);
       o.alpha = Math.min(1, (1 - t) * 4);
     });
   }
@@ -88,6 +87,7 @@ export function play(steps, events) {
     for (let j = 0; j < count; j++) {
       const angle = j * 2.4;
       const piece = new Graphics();
+      piece.rotation = angle;
       if (j % 3) piece.roundRect(-3, -6, 6, 12, 2);
       else piece.star(0, 0, 4, 10, 3);
       piece.fill(colors[j % colors.length]).stroke({color: 0xfff9dc, width: 1.5});
@@ -96,7 +96,6 @@ export function play(steps, events) {
         const d = (1 - (1 - t) ** 2) * r * (.62 + .19 * (j % 3));
         o.position.set(pos.x + Math.cos(angle) * d,
           pos.y + Math.sin(angle) * d * .62 + r * (t * t - t * 1.24));
-        o.rotation = angle + t * 5;
         o.scale.set(Math.max(.58, size / 74) * (1 - t ** 3));
       });
     }
@@ -115,7 +114,6 @@ export function play(steps, events) {
       animate(spark, start + k * 19, duration, (o, t) => {
         arc(o, t);
         o.scale.set(Math.min(1, size / 60));
-        o.rotation = t * 4;
         o.alpha = (1 - t ** 4) * (1 - k * .09);
       });
     }
@@ -124,7 +122,6 @@ export function play(steps, events) {
     animate(object, start, duration, (o, t) => {
       arc(o, t);
       o.scale.set(width * size / originalWidth * (.55 + .55 * Math.sin(Math.PI * t)));
-      o.rotation = (t - .5) * .8;
     });
   }
 
@@ -139,9 +136,7 @@ export function play(steps, events) {
         const hop = Math.sin(Math.PI * t);
         o.position.set(pos.x + (wallet.x - pos.x) * u + spread * size * hop,
           pos.y + (wallet.y - pos.y) * u - size * ((1 + j % 3 * .28) * hop + .5 * (1 - u)));
-        const s = Math.max(.64, size / 75) * (.65 + .45 * hop);
-        o.scale.set(s * (.27 + .73 * Math.abs(Math.cos(t * 8 + j))), s);
-        o.rotation = side * hop * .35;
+        o.scale.set(Math.max(.64, size / 75) * (.65 + .45 * hop));
       });
     }
   }
@@ -168,8 +163,7 @@ export function play(steps, events) {
       const swell = Math.sin(Math.PI * lift) * (boosted ? .89 : .48);
       const s = size / w * (1 + swell) * (1 - lift ** 6);
       o.position.set(pos.x, pos.y + size * (.12 * press - lift * (1.72 - lift)));
-      o.scale.set(s * (1 + .16 * press), s * (1 - .23 * press));
-      o.rotation = (n % 2 ? 1 : -1) * (.18 * press - .28 * lift);
+      o.scale.set(s * (1 - .1 * press));
     });
     if (boosted || echo) {
       label(pos, start, boosted && echo ? '×2 复售' : boosted ? '×2' : '复售', boosted ? 0xffcc51 : 0xe7caff, 1);
