@@ -95,7 +95,7 @@ function resetChoice() {
 }
 
 function icon(type) {
-  return `<svg class="veg" aria-hidden="true"><use href="#${type}"/></svg>`;
+  return `<span class="veg ${type}" aria-hidden="true"></span>`;
 }
 
 function popup(title, body, ok, confirm) {
