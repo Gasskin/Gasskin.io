@@ -271,13 +271,14 @@ $('choices').onclick = event => {
 
 board.onclick = event => {
   const cell = event.target.closest('.plot');
-  if (!cell || cell.disabled || busy) return;
+  // 路线的指针操作由手势处理，保留键盘和辅助设备的点击。
+  if (!cell || cell.disabled || busy || (field && event.detail)) return;
   const i = Number(cell.dataset.cell);
   if (field) appendCell(i);
   else place(i, seed);
 };
 
-// 点按继续走原生 click；超过移动阈值才捕获指针，抬手不结算路线。
+// 移动超过阈值才开始拖放或划线，抬手不结算路线。
 let drag;
 function cellAt(event) {
   return document.elementFromPoint(event.clientX, event.clientY)?.closest('.plot');
@@ -315,7 +316,11 @@ function endDrag(event) {
   if (drag?.id !== event.pointerId) return;
   const {active, type, ghost, source, target} = drag;
   drag = null;
-  if (!active) return;
+  if (!active) {
+    // 刚拖放完就点菜时，触屏浏览器可能省略合成的 click。
+    if (!type && event.type === 'pointerup') appendCell(Number(source.dataset.cell));
+    return;
+  }
   ghost?.remove();
   source.classList.remove('lifted');
   target?.classList.remove('target');
