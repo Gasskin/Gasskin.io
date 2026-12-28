@@ -62,6 +62,9 @@
             <!-- 两只前排小鸡挪开时，用中间的栅栏补齐原图里被遮挡的边角。 -->
             <clipPath id="picket"><path d="M304 943H349V976L342 982 304 958Z"/></clipPath>
           </defs>
+          <!-- 远处的小鸡在树冠和栅栏后，前排小鸡在栅栏前。 -->
+          <g transform="translate(-16 0)"><use class="bird" href="#farm" clip-path="url(#backChick)" style="animation-delay:-1.2s"/></g>
+          <g transform="translate(56 51)"><use class="bird" href="#farm" clip-path="url(#backChick)" style="animation-delay:-3s"/></g>
           <use href="#farm" clip-path="url(#picket)" transform="translate(-64 -34)"/>
           <use href="#farm" clip-path="url(#picket)" transform="translate(76 35)"/>
           <use href="#farm" clip-path="url(#still)"/>
@@ -80,8 +83,6 @@
             <use href="#farm" clip-path="url(#nearRight)"/>
             <use href="#sprig" transform="translate(1180 831) scale(.57)"/>
           </g>
-          <g transform="translate(-16 0)"><use class="bird" href="#farm" clip-path="url(#backChick)" style="animation-delay:-1.2s"/></g>
-          <g transform="translate(56 51)"><use class="bird" href="#farm" clip-path="url(#backChick)" style="animation-delay:-3s"/></g>
           <g class="cheer"><use class="bird" href="#farm" clip-path="url(#frontChick)"/></g>
           <g class="cheer" transform="translate(98 42)" style="--delay:.12s"><use class="bird" href="#farm" clip-path="url(#frontChick)" style="animation-delay:-.52s"/></g>
           <g transform="translate(160 341)"><use href="#leaf" class="drift"/></g>
