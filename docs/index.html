@@ -15,7 +15,7 @@
       --muted: #8b95a8;
       --accent: #5b8def;
       --accent-dim: #3a5faa;
-      --accent-glow: rgba(91,141,239,.12);
+      --accent-glow: rgba(91,141,239,.24);
       --radius-sm: 8px;
       --font: "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
       --transition: .2s ease;
@@ -57,7 +57,12 @@
       text-decoration: none; border: none; background: none; width: 100%; text-align: left;
     }
     .nav-item:hover { background: rgba(255,255,255,.04); color: var(--text); }
-    .nav-item.active { background: var(--accent-glow); color: var(--accent); }
+    .nav-item.active {
+      background: var(--accent-glow);
+      box-shadow: inset 3px 0 var(--accent);
+      color: var(--text);
+      font-weight: 700;
+    }
     .nav-icon { font-size: 1.1rem; width: 1.5rem; height: 1.5rem; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; line-height: 1; }
     .nav-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .nav-item .nav-desc {
