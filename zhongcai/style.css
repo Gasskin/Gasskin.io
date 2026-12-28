@@ -15,7 +15,8 @@ body {
   display: grid;
   place-items: center;
   background: #cce989;
-  border-image: url(meadow.webp) 200 260 fill / min(18svh, 17vw) min(23vw, 25svh);
+  --depth: min(18svh, 17vw);
+  border-image: url(meadow.webp) 200 260 fill / 0 min(23vw, 25svh) var(--depth);
 }
 /* 同一张 3×2 贴纸图用于地块、选苗卡、手册和收获明细。 */
 .veg {
@@ -120,13 +121,6 @@ progress::-moz-progress-bar { background: #57922d; border-radius: 99px; }
   width: min(63%, calc(100% - 282px));
   aspect-ratio: 6 / 5;
   position: relative;
-}
-.field::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: url(farm.webp) center / contain no-repeat;
-  filter: drop-shadow(0 5px 3px #3e331456);
 }
 /* Orthographic projection. Undo it on the plants to keep them upright. */
 #board {
