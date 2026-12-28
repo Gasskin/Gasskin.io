@@ -103,14 +103,41 @@ progress::-moz-progress-bar { background: #76b638; }
 /* Orthographic projection. Undo it on the plants to keep them upright. */
 #board {
   position: absolute;
-  top: 20%;
-  left: 21%;
-  width: 58%;
+  top: 19%;
+  left: 20%;
+  width: 60%;
   aspect-ratio: 1;
   transform: scaleY(.65) rotate(45deg);
   display: grid;
-  grid-template: repeat(3,1fr) / repeat(3,1fr);
-  gap: 2.7%;
+  grid-template: repeat(var(--side), 1fr) / repeat(var(--side), 1fr);
+  gap: 2%;
+}
+#pickHint {
+  position: absolute;
+  top: 4%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: .4em .75em;
+  color: #fffde5;
+  background: var(--leaf);
+  border: 2px solid #fff5bf;
+  border-radius: 16px;
+  box-shadow: 0 3px 5px #41351055;
+  font-size: clamp(12px, 1.6vw, 18px);
+  font-weight: 800;
+  pointer-events: none;
+}
+#pickHint::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 8px);
+  border: 8px solid transparent;
+  border-top-color: var(--leaf);
+}
+#pickHint:not([hidden]) + #board .plot:enabled {
+  outline: 3px solid #fff9a6;
+  background: linear-gradient(125deg, #c6ec61, #73aa40);
 }
 .plot {
   position: relative;
@@ -136,12 +163,17 @@ progress::-moz-progress-bar { background: #76b638; }
   font-size: clamp(19px, 3vw, 32px);
   transform: rotate(-45deg) scaleY(1.538);
 }
+.plot:not(:empty) { z-index: 1; }
 .planting .plot:empty { border: 3px dashed #fff9be; }
 .planting .plot:empty::before { color: #fff; }
 .plot:enabled:is(:hover, :focus-visible) { transform: translate(-2%, -2%); outline: 3px solid #fff8a2; }
 .crop {
   position: absolute;
   inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
   transform: rotate(-45deg) scaleY(1.538);
   pointer-events: none;
 }
@@ -158,32 +190,26 @@ progress::-moz-progress-bar { background: #76b638; }
   filter: drop-shadow(0 3px 0 #57220f40);
 }
 .plot.growing .veg { transform: scale(.65); }
-.plot small {
-  position: absolute;
-  top: 62%;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 1px 6px;
+.plot small, .badge {
+  position: relative;
+  top: 60%;
+  padding: 1px 5px;
   border-radius: 16px;
   background: #56321f;
   color: var(--paper);
   white-space: nowrap;
   font-size: clamp(11px, 1.3vw, 14px);
+  line-height: 1.25;
 }
 .plot.marked { border-color: #ffe94c; outline: 3px solid #fff7a0; }
 .plot.start { background: linear-gradient(125deg, #c6ec61, #73aa40); }
 .marked small { color: #ffec82; }
 .badge {
-  position: absolute;
-  z-index: 1;
-  top: 24%;
-  left: -13%;
-  font-size: clamp(11px, 1.25vw, 14px);
-  line-height: 1.4;
+  order: -1;
   padding: 0 4px;
   background: #fff49e;
-  border: 2px solid #6f4422;
-  border-radius: 20px;
+  color: var(--ink);
+  border: 1px solid #6f4422;
 }
 .pop .veg { animation: pluck .4s ease; }
 .pop small { background: #ffea72; color: #58370d; font-size: 17px; }
@@ -269,10 +295,11 @@ dialog h2 { margin-top: 0; }
   #day { font-size: 14px; }
   .goal { font-size: 12px; padding-left: 10px; }
   .game { flex-direction: column; gap: 17px; }
-  .field { width: min(100%, clamp(288px, 120svh - 560px, 480px)); }
+  .field { width: min(100%, clamp(304px, 120svh - 560px, 480px)); }
   .plot { box-shadow: inset 2px 2px #ffca81, 2px 2px #99502b, 4px 4px #764121; }
-  .plot small { padding: 0 3px; }
-  .badge { font-size: 10px; line-height: 14px; padding: 0 3px; border-width: 1px; left: -9%; }
+  .plot .veg { width: 76%; height: 76%; bottom: 38%; left: 12%; }
+  .plot small, .badge { padding-inline: 3px; font-size: 10px; }
+  .pop small { font-size: 12px; }
   .panel { padding: 10px; border-radius: 19px; }
   li { font-size: 13px; padding: 3px; }
   h2 { font-size: 16px; margin: 8px 0; }

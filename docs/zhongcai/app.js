@@ -1,3 +1,4 @@
+const side = 4;
 const crops = {
   cabbage: {name: '白菜', price: 5, skill: '收获后，身价永久 +2'},
   pepper: {name: '辣椒', price: 2, skill: '下一波相邻菜售价 ×2'},
@@ -12,8 +13,8 @@ function plant(type) {
 }
 
 function neighbors(i) {
-  return [i - 3, i + 3, i - 1, i + 1].filter(j =>
-    j >= 0 && j < 9 && Math.abs(i % 3 - j % 3) <= 1);
+  return [i - side, i + side, i - 1, i + 1].filter(j =>
+    j >= 0 && j < side * side && Math.abs(i % side - j % side) <= 1);
 }
 
 // 先算整串，再计价。只改副本，换起点预览不会消耗一天。
@@ -67,6 +68,7 @@ function morning(field) {
 
 const $ = id => document.getElementById(id);
 const board = $('board');
+board.style.setProperty('--side', side);
 const dialog = document.querySelector('dialog');
 const goal = document.querySelector('progress');
 const finalDay = 6;
@@ -77,7 +79,7 @@ function newGame() {
   score = 0;
   receipts = [];
   document.querySelector('ol').hidden = false;
-  garden = Array(9).fill(null);
+  garden = Array(side * side).fill(null);
   deal();
 }
 
@@ -122,13 +124,13 @@ function showField() {
     const fresh = p && field && p !== garden[i];
     const badge = n >= 0 ? n + 1 : fresh ? '新' : '';
     const label = p ? crops[p.type].name + (p.wait ? `还差 ${p.wait} 天` : `售价 ${p.price}`) : '空地';
-    let value = p?.wait ? `还差 ${p.wait} 天` : `<i class="coin"></i>${p?.price}`;
-    if (n >= 0) value = `${p.wait ? '催熟 ' : ''}+${preview.income[i]}`;
+    let value = p?.wait ? `${p.wait}天熟` : `<i class="coin"></i>${p?.price}`;
+    if (n >= 0) value = `+${preview.income[i]}`;
     const title = p ? label + ' · ' + crops[p.type].skill : label;
     const disabled = field ? !p || p.wait : !seed;
     const classes = [p?.wait && 'growing', n >= 0 && 'marked', i === start && 'start'].filter(Boolean);
     return `<button class="plot ${classes.join(' ')}" data-cell="${i}" title="${title}"
-      aria-label="第${Math.floor(i / 3) + 1}行第${i % 3 + 1}列，${title}" ${disabled ? 'disabled' : ''}>${p ?
+      aria-label="第${Math.floor(i / side) + 1}行第${i % side + 1}列，${title}" ${disabled ? 'disabled' : ''}>${p ?
         `<span class="crop">${icon(p.type)}<small>${value}</small>${badge ? `<b class="badge">${badge}</b>` : ''}</span>` : ''}</button>`;
   }).join('');
 }
@@ -144,6 +146,8 @@ function render() {
     else li.removeAttribute('aria-current');
   });
   showField();
+  const ripe = field && field.some(p => p && !p.wait);
+  $('pickHint').hidden = !ripe || !!preview;
   const yesterday = receipts.at(-1);
   $('note').textContent = yesterday ? `昨天收获 ${yesterday.waves} 波，赚了 ${yesterday.total} 金币` :
     '共边的熟菜会一起收，满 5 波金币翻倍！';
@@ -163,18 +167,17 @@ function render() {
     return;
   }
 
-  const ripe = field.some(p => p && !p.wait);
   $('prompt').textContent = preview ? `从${crops[field[start].type].name}开始 · ${preview.waves.length} 波` :
-    ripe ? '点一株熟菜，看看能收多少' : '今天还没有熟菜';
+    ripe ? '点击成熟蔬菜，选择收菜起点' : '今天还没有熟菜';
   if (preview) {
     $('summary').innerHTML = preview.waves.map((cells, n) =>
-      `<div class="line">${n + 1} 波 ${cells.map(i => icon(field[i].type)).join('')}
+      `<div class="line">${n + 1} 波 ${cells.map(i => (field[i].wait ? '催熟' : '') + icon(field[i].type)).join('')}
         <strong>+${cells.reduce((sum, i) => sum + preview.income[i], 0)}</strong></div>`).join('') +
       `<p class="total">${preview.waves.length >= 5 ? preview.subtotal + ' × 2 = ' : '预计 +'}${preview.total} 金币</p>`;
   } else {
     $('summary').innerHTML = ripe ?
       `${seed ? `<div class="planted">${icon(seed)}<b>已种下${crops[seed].name}</b> · ${crops[seed].skill}</div>` : ''}
-      <p>共边的熟菜会一起收，一天只能收一串。满 5 波收益翻倍！</p>` :
+      <p>先预览这串菜的收益，再点「从这里收」确认。每天只能收一串。</p>` :
       `<p>最快还有 ${Math.min(...field.filter(Boolean).map(p => p.wait))} 天成熟。可以重新选菜，或等它长大。</p>`;
   }
   $('actions').innerHTML = (preview ? '<button class="primary" id="collect">从这里收</button>' : '') +
