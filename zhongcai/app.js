@@ -69,7 +69,7 @@ const $ = id => document.getElementById(id);
 const board = $('board');
 const dialog = document.querySelector('dialog');
 const goal = document.querySelector('progress');
-const finalDay = 4;
+const finalDay = 6;
 let day, score, garden, offer, seed, field, start, preview, busy, receipts;
 
 function newGame() {
@@ -78,8 +78,6 @@ function newGame() {
   receipts = [];
   document.querySelector('ol').hidden = false;
   garden = Array(9).fill(null);
-  garden[0] = plant('pepper');
-  garden[1] = plant('cabbage');
   deal();
 }
 
@@ -111,8 +109,8 @@ function popup(title, body, ok, confirm) {
 }
 
 $('help').onclick = () => {
-  popup('菜园手册', `<p>四天赚到 ${goal.max} 金币。每天三选一，种到空地或替换旧菜。也能跳过种植。</p>
-    <p>点一株熟菜预览，再确认收获。上下左右成熟的菜会一波波跟着收，满 5 波整串翻倍！每天只能起收一次。</p>
+  popup('菜园手册', `<p>${finalDay} 天赚到 ${goal.max} 金币。从空地开始，每天选一株，种到空地或替换旧菜。地里有菜后也能跳过种植。</p>
+    <p>点一株熟菜预览，再确认收获。共边的熟菜会一波波跟着收，只碰到角的不算。满 5 波整串翻倍！每天只能起收一次。</p>
     <p>收后留根，次日再熟。西瓜需两天，熟着过夜最多增值 20。辣椒最多叠到 4 倍。</p>
     ${Object.entries(crops).map(([type, c]) => `<div class="line">${icon(type)}<b>${c.name}</b>${c.skill}</div>`).join('')}`, '知道了');
 };
@@ -131,7 +129,7 @@ function showField() {
     const classes = [p?.wait && 'growing', n >= 0 && 'marked', i === start && 'start'].filter(Boolean);
     return `<button class="plot ${classes.join(' ')}" data-cell="${i}" title="${title}"
       aria-label="第${Math.floor(i / 3) + 1}行第${i % 3 + 1}列，${title}" ${disabled ? 'disabled' : ''}>${p ?
-        icon(p.type) + `<small>${value}</small>` : ''}${badge ? `<b class="badge">${badge}</b>` : ''}</button>`;
+        `<span class="crop">${icon(p.type)}<small>${value}</small>${badge ? `<b class="badge">${badge}</b>` : ''}</span>` : ''}</button>`;
   }).join('');
 }
 
@@ -148,14 +146,18 @@ function render() {
   showField();
   const yesterday = receipts.at(-1);
   $('note').textContent = yesterday ? `昨天收获 ${yesterday.waves} 波，赚了 ${yesterday.total} 金币` :
-    '四天完成订单 · 上下左右连着收，满 5 波收益翻倍！';
+    '共边的熟菜会一起收，满 5 波金币翻倍！';
   $('choices').hidden = !!field;
   $('summary').hidden = !field;
   if (!field) {
-    $('prompt').textContent = seed ? `把${crops[seed].name}种在哪一格？` : '今天种什么？选一株吧';
+    $('prompt').textContent = seed ? `点一块地，种下${crops[seed].name}` : '今日选苗 · 三选一';
     $('choices').innerHTML = offer.map(t => `<button class="seed" data-type="${t}" aria-pressed="${t === seed}">
       ${icon(t)}<span><strong>${crops[t].name}<small><i class="coin"></i>${crops[t].price}</small></strong>
       <span class="desc">${crops[t].skill}</span></span></button>`).join('');
+    if (!garden.some(Boolean)) {
+      $('actions').innerHTML = seed ? '<p>点其他菜苗可以换选</p>' : '<p>菜地是空的，选一株开始种吧！</p>';
+      return;
+    }
     $('actions').innerHTML = '<button id="skip">今天不种，直接收菜</button>';
     $('skip').onclick = () => { seed = null; field = garden; render(); };
     return;
@@ -172,7 +174,7 @@ function render() {
   } else {
     $('summary').innerHTML = ripe ?
       `${seed ? `<div class="planted">${icon(seed)}<b>已种下${crops[seed].name}</b> · ${crops[seed].skill}</div>` : ''}
-      <p>上下左右的熟菜会一起收，一天只能收一串。换个起点试试，满 5 波收益翻倍！</p>` :
+      <p>共边的熟菜会一起收，一天只能收一串。满 5 波收益翻倍！</p>` :
       `<p>最快还有 ${Math.min(...field.filter(Boolean).map(p => p.wait))} 天成熟。可以重新选菜，或等它长大。</p>`;
   }
   $('actions').innerHTML = (preview ? '<button class="primary" id="collect">从这里收</button>' : '') +
@@ -272,7 +274,7 @@ function finish(result) {
   $('summary').hidden = false;
   $('summary').innerHTML = receipts.map((r, i) =>
     `<div class="line">第 ${i+1} 天 · ${r.waves} 波 <strong>+${r.total}</strong></div>`).join('') +
-    `<p class="total">四天收入 ${score} 金币</p>`;
+    `<p class="total">${finalDay} 天收入 ${score} 金币</p>`;
   $('note').textContent = score >= goal.max ? '订单已交付！再试试其他组合吧' : '试试从辣椒起收，让相邻的高价菜翻倍。';
   $('actions').innerHTML = '<button class="primary" id="retry">再玩一局</button>';
   $('retry').onclick = newGame;
