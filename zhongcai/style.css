@@ -273,7 +273,6 @@ progress::-moz-progress-bar { background: #57922d; border-radius: 99px; }
   z-index: 2;
   pointer-events: none;
 }
-.butterfly { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .plot .veg { transition: transform .25s; }
   .planted-now .crop::after {
@@ -306,29 +305,6 @@ progress::-moz-progress-bar { background: #57922d; border-radius: 99px; }
   .planted, #pickHint:not([hidden]), #payout:not([hidden]), dialog[open] { animation: arrive .35s ease-out; }
   .chain > span:last-child { animation: arrive .24s ease-out; }
   .chain .sold .veg { animation: bob .34s; }
-  .butterfly {
-    display: flex;
-    position: absolute;
-    left: 40%;
-    top: 8%;
-    pointer-events: none;
-    filter: drop-shadow(0 4px 2px #56360c50);
-    animation: flutter 9s ease-in-out infinite;
-  }
-  .butterfly::before, .butterfly::after {
-    content: '';
-    width: 1.6cqi;
-    height: 2.5cqi;
-    border-radius: 65% 90% 30% 80%;
-    background: #f59c50;
-    border: 1px solid #fff6bc;
-  }
-  .butterfly::after { border-radius: 90% 65% 80% 30%; }
-  @keyframes flutter {
-    0%, 100% { transform: translate(-3cqi, 2cqi); }
-    35% { transform: translate(6cqi, -6cqi) scale(.9); }
-    70% { transform: translate(10cqi, 0) scale(1.04); }
-  }
   @keyframes bob { 50% { translate: 0 -7%; scale: 1.03; } }
   @keyframes sway { to { translate: 0 -2%; scale: 1.025; } }
   @keyframes deal { from { translate: 0 .6em; opacity: .3; } }
