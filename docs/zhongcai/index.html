@@ -1,24 +1,103 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>种菜</title>
-  <style>
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      background: #0b0d11;
-      color: #e4e7ec;
-      font-family: system-ui, sans-serif;
-    }
-    h1 { font-size: 1.5rem; }
-    span { display: block; text-align: center; font-size: 3rem; }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>种菜 · 小小菜园</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
 </head>
 <body>
-  <h1><span aria-hidden="true">🥬</span>种菜</h1>
+  <!-- 菜园里和种子卡上共用同一组插画。 -->
+  <svg width="0" height="0" class="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <g id="smile" stroke="none" fill="#36281f">
+        <ellipse cx="-11" rx="2.8" ry="4"/><ellipse cx="11" rx="2.8" ry="4"/>
+        <path d="M-4 2Q0 8 4 2" stroke="#36281f" stroke-width="2.6" fill="none"/>
+        <g fill="#ff9080"><ellipse cx="-17" cy="5" rx="4" ry="2.7"/><ellipse cx="17" cy="5" rx="4" ry="2.7"/></g>
+      </g>
+      <symbol id="cabbage" viewBox="0 0 100 100">
+        <path fill="#8bcd40" d="M20 62Q3 55 12 39Q5 25 23 22Q24 6 41 12Q52 0 64 12Q84 8 84 27Q98 34 88 49L77 70Z"/>
+        <path fill="#c8ea58" d="M27 60Q12 47 28 36Q22 21 41 23Q54 9 64 25Q83 24 76 47L69 64Z"/>
+        <path fill="#f5ffca" d="M24 52Q36 59 35 36Q49 44 50 56Q55 36 66 35Q61 57 79 47L73 76Q68 95 44 92Q22 91 24 52Z"/>
+        <path fill="#62b93e" d="M35 88Q1 81 9 53Q6 39 19 44Q34 51 35 88M65 88Q98 81 92 51Q92 36 81 45Q67 56 65 88"/>
+        <path stroke="#e6fa98" d="M17 57L25 75M84 59L76 77"/>
+        <use href="#smile" x="50" y="68"/>
+      </symbol>
+      <symbol id="pepper" viewBox="0 0 100 100">
+        <path fill="#f74736" d="M13 78Q39 75 42 37C44 16 86 15 88 44Q87 76 47 87Q19 94 10 84Q6 79 13 78Z"/>
+        <path fill="#b92130" stroke="none" d="M17 84Q68 85 85 43Q76 86 17 84"/>
+        <path fill="#6ec83c" d="M41 33Q43 19 60 20Q57 9 73 6Q81 6 78 13Q69 15 69 21Q87 20 88 38L73 32L62 40L59 30Z"/>
+        <path stroke="#ffb590" stroke-width="6" d="M49 41L46 51"/>
+        <use href="#smile" transform="translate(61 55) rotate(19) scale(.91)"/>
+      </symbol>
+      <symbol id="carrot" viewBox="0 0 100 100">
+        <path fill="#74bf38" d="M54 35Q36 11 50 8Q58 6 59 22Q69 -2 76 9Q82 13 69 27Q94 13 93 28Q91 37 69 39Z"/>
+        <path fill="#ff9630" d="M13 84Q27 15 57 26Q96 38 65 66Q27 94 16 92Q10 92 13 84Z"/>
+        <path stroke="#d76116" d="M25 61L34 65M36 43L43 46M43 78L37 74"/>
+        <path stroke="#ffdc76" stroke-width="6" d="M46 34L54 34"/>
+        <use href="#smile" transform="translate(52 54) rotate(27) scale(.9)"/>
+      </symbol>
+      <symbol id="melon" viewBox="0 0 100 100">
+        <path stroke="#28582a" d="M49 24Q43 5 58 6Q68 7 62 13Q57 16 57 11" fill="none"/>
+        <path fill="#9edc45" d="M47 19Q29 -3 22 11Q30 29 47 19"/>
+        <ellipse fill="#69c84e" cx="50" cy="55" rx="42" ry="37"/>
+        <path fill="#228244" stroke="none" d="M43 20Q15 53 40 90Q4 59 31 24ZM57 20Q85 53 60 90Q96 59 69 24ZM48 20L44 38L50 34L55 42L53 20ZM49 76L44 89L55 89L54 75Z"/>
+        <path stroke="#d9fc92" stroke-width="6" d="M21 41L27 34"/>
+        <use href="#smile" x="50" y="56"/>
+      </symbol>
+      <symbol id="garlic" viewBox="0 0 100 100">
+        <path fill="#ead3f6" d="M39 13L54 10Q50 34 71 37C100 43 98 91 65 88Q50 97 35 88C-3 92 2 43 26 38Q46 35 39 13Z"/>
+        <path fill="#fff6de" d="M42 22Q43 38 31 48Q15 68 35 88Q50 97 65 88Q85 62 59 41Q53 34 53 22"/>
+        <path stroke="#fff" stroke-width="6" d="M15 62L19 53"/>
+        <use href="#smile" x="50" y="65"/>
+      </symbol>
+      <symbol id="corn" viewBox="0 0 100 100">
+        <rect x="22" y="7" width="56" height="82" rx="28" fill="#ffcf37"/>
+        <path stroke="#e6981d" stroke-width="3" d="M39 14L37 33M60 13L62 33M27 29Q50 24 73 29M28 61H73"/>
+        <path fill="#68bd38" d="M54 92Q14 94 8 43Q37 55 54 92"/>
+        <path fill="#a7dc40" d="M37 91Q66 53 92 40Q91 94 37 91Z"/>
+        <path stroke="#fff190" stroke-width="5" d="M35 20L42 15"/>
+        <use href="#smile" x="50" y="45"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <main>
+    <header>
+      <h1><svg class="veg" aria-hidden="true"><use href="#cabbage"/></svg>小小菜园</h1>
+      <button id="help">玩法</button>
+      <div class="order">
+        <b id="day"></b>
+        <div class="goal">
+          <div><span id="gap"></span><strong><i class="coin"></i><span id="score"></span> / 180</strong></div>
+          <progress max="180" aria-label="订单进度"></progress>
+        </div>
+      </div>
+    </header>
+
+    <div class="game">
+      <section class="field" aria-label="菜地">
+        <div id="board"></div>
+        <output id="payout" hidden></output>
+      </section>
+      <section class="panel" aria-label="今日行动">
+        <ol><li>选菜</li><li>种菜</li><li>收菜</li></ol>
+        <h2 id="prompt" aria-live="polite"></h2>
+        <div id="choices"></div>
+        <div id="summary" hidden></div>
+        <div id="actions"></div>
+      </section>
+    </div>
+    <p id="note"></p>
+  </main>
+  <dialog aria-labelledby="heading">
+    <h2 id="heading"></h2>
+    <div id="message"></div>
+    <form method="dialog">
+      <button value="cancel">返回</button>
+      <button value="ok" class="primary">确定</button>
+    </form>
+  </dialog>
 </body>
 </html>
