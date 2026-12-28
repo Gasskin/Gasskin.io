@@ -105,7 +105,8 @@ function popup(title, body, ok, confirm) {
 $('help').onclick = () => {
   popup('疯狂菜园手册', `<p>${finalDay} 天赚到 ${goal.max} 金币。每天拖一株菜苗到地里，也可以先点菜苗再点地块。可以换掉旧菜，已有菜时可以跳过种植。</p>
     <p>点选任意位置的熟菜，也可以划过多株连续选择。按选中顺序结算，每株限选一次。胡萝卜只催熟与它共边的菜，刚催熟的菜也能选。</p>
-    <p>选一株就能确认收菜，满 5 株收益翻倍。每天收一次，也可整天留菜。收后留根，次日再熟。西瓜需两天，熟着过夜最多增值 20。</p>
+    <p>再点最后选中的菜可撤回。点「下一天」按顺序收菜，没选就全部留在地里。第六天点「下一天」交单。</p>
+    <p>满 5 株收益翻倍。收后留根，次日再熟。西瓜需两天，熟着过夜最多增值 20。</p>
     ${Object.entries(crops).map(([type, c]) => `<div class="line">${icon(type)}<b>${c.name}</b>${c.skill}</div>`).join('')}`, '知道了');
 };
 
@@ -124,17 +125,19 @@ function showField() {
   plots.forEach((cell, i) => {
     const p = (field || garden)[i];
     const n = route.indexOf(i);
+    const tail = i === route.at(-1);
     const wait = n >= 0 ? 0 : (preview?.next || garden)[i]?.wait;
     const ready = field && n < 0 && wait === 0;
     const badge = n >= 0 ? n + 1 : p && field && p !== garden[i] ? '新' : '';
     const label = p ? crops[p.type].name + (wait ? `还差 ${wait} 天` : `售价 ${p.price}`) : '空地';
     cell.title = p ? label + ' · ' + crops[p.type].skill : label;
     if (n >= 0) cell.title = `第 ${n + 1} 株 · ${cell.title}`;
+    if (tail) cell.title += ' · 点击撤回';
     cell.setAttribute('aria-label', `第${Math.floor(i / side) + 1}行第${i % side + 1}列，${cell.title}`);
-    cell.disabled = field ? !ready : !seed;
+    cell.disabled = field ? !ready && !tail : !seed;
     if (ready) options++;
     cell.className = ['plot', wait && 'growing', ready && 'ready', n >= 0 && 'marked',
-      i === route.at(-1) && 'tail'].filter(Boolean).join(' ');
+      tail && 'tail'].filter(Boolean).join(' ');
     if (!p) {
       cell.replaceChildren();
       return;
@@ -166,8 +169,7 @@ function render() {
   const options = showField();
   const count = route.length;
   $('pickHint').hidden = !field || (!options && !count);
-  $('pickHint').textContent = !count ? '点选任意熟菜，安排顺序' :
-    options ? '继续选熟菜，或确认收菜' : '熟菜已选完，确认或撤回';
+  $('pickHint').textContent = count ? '再点最后一株可撤回' : '点选任意熟菜，安排顺序';
   const yesterday = receipts.at(-1);
   $('note').textContent = yesterday ? `昨天收了 ${yesterday.count} 株，赚了 ${yesterday.total} 金币` :
     '收菜顺序由你定，满 5 株收益翻倍！';
@@ -185,6 +187,7 @@ function render() {
     return;
   }
 
+  if (day === finalDay) $('note').textContent = '最后一天，点「下一天」结算交单';
   $('prompt').textContent = count ? `收菜顺序 · ${count} 株` : options ? '从哪一株开始收？' : '今天还没有熟菜';
   if (count) {
     const bonus = preview.multiplier > 1;
@@ -196,28 +199,12 @@ function render() {
   } else {
     $('summary').innerHTML = options ?
       `${seed ? `<div class="planted">${icon(seed)}<b>已种下${crops[seed].name}</b> · ${crops[seed].skill}</div>` : ''}
-      <p>任意位置的熟菜都能选，按点选顺序收获。选一株也能确认，未选的留在地里。</p>` :
-      `<p>最快还有 ${Math.min(...field.filter(Boolean).map(p => p.wait))} 天成熟。可以重新种菜，或等它长大。</p>`;
+      <p>点「下一天」按顺序收菜。${day === finalDay ? '没选就直接交单。' : '没选就全部留到明天。'}</p>` :
+      day === finalDay ? '<p>今天没有可收的菜，点「下一天」交单。</p>' :
+      `<p>最快还有 ${Math.min(...field.filter(Boolean).map(p => p.wait))} 天成熟。</p>`;
   }
-  $('actions').innerHTML = (count ? '<button class="primary" id="collect">确认收菜</button><button id="back">撤回一步</button>' :
-    `<button id="hold">${day === finalDay ? '不收，直接交单' : '留到明天'}</button>`) +
-    '<button id="undo">重新种菜</button>';
-  $('undo').onclick = resetChoice;
-  if (count) {
-    $('back').onclick = () => {
-      const i = route.pop();
-      render();
-      bounce(plots[i].querySelector('.veg'), .8);
-    };
-    $('collect').onclick = collect;
-  } else {
-    $('hold').onclick = () => {
-      const hold = () => finish(preview);
-      if (day === finalDay && score < goal.max) {
-        popup('还有机会收菜', `还差 ${goal.max - score} 金币，现在交单会失败。`, '仍然交单', hold);
-      } else hold();
-    };
-  }
+  $('actions').innerHTML = '<button class="primary" id="collect">下一天</button>';
+  $('collect').onclick = collect;
 }
 
 function bounce(el, from) {
@@ -235,13 +222,16 @@ function place(i, type) {
     bounce(plots[i].querySelector('.veg'), .12);
   };
   if (garden[i]) {
-    popup(`换掉这株${crops[garden[i].type].name}？`, `种下${crops[type].name}后，旧株的成长会清空，也没有收获收益。当天确认前仍可重新种菜。`, '换种', apply);
+    popup(`换掉这株${crops[garden[i].type].name}？`, `种下${crops[type].name}后，旧株的成长会清空，也没有收获收益。`, '换种', apply);
   } else apply();
 }
 
-function appendCell(i) {
+function pickCell(i, tap = false) {
   if (!field || busy || plots[i].disabled) return;
-  route.push(i);
+  if (i === route.at(-1)) {
+    if (!tap) return;
+    route.pop();
+  } else route.push(i);
   render();
   bounce(plots[i].querySelector('.veg'), .86);
 }
@@ -258,7 +248,7 @@ board.onclick = event => {
   // 收菜时的指针操作由手势处理，保留键盘和辅助设备的点击。
   if (!cell || cell.disabled || busy || (field && event.detail)) return;
   const i = Number(cell.dataset.cell);
-  if (field) appendCell(i);
+  if (field) pickCell(i, true);
   else place(i, seed);
 };
 
@@ -282,7 +272,7 @@ function moveDrag(event) {
       drag.source.classList.add('lifted');
       board.classList.add('planting');
     } else {
-      appendCell(Number(drag.source.dataset.cell));
+      pickCell(Number(drag.source.dataset.cell));
     }
   }
   const cell = cellAt(event);
@@ -293,7 +283,7 @@ function moveDrag(event) {
       cell?.classList.add('target');
       drag.target = cell;
     }
-  } else if (cell) appendCell(Number(cell.dataset.cell));
+  } else if (cell) pickCell(Number(cell.dataset.cell));
 }
 
 function endDrag(event) {
@@ -302,7 +292,7 @@ function endDrag(event) {
   drag = null;
   if (!active) {
     // 刚拖放完就点菜时，触屏浏览器可能省略合成的 click。
-    if (!type && event.type === 'pointerup') appendCell(Number(source.dataset.cell));
+    if (!type && event.type === 'pointerup') pickCell(Number(source.dataset.cell), true);
     return;
   }
   ghost?.remove();
@@ -314,14 +304,14 @@ function endDrag(event) {
   if (!cell) return;
   const i = Number(cell.dataset.cell);
   if (type) place(i, type);
-  else appendCell(i);
+  else pickCell(i);
 }
 
 for (const host of [$('choices'), board]) {
   host.onpointerdown = event => {
     const source = event.target.closest('button');
     if (!source || !event.isPrimary || event.button !== 0 || busy || drag?.active) return;
-    if (host === board && (!field || (source.disabled && !source.classList.contains('tail')))) return;
+    if (host === board && (!field || source.disabled)) return;
     source.setPointerCapture(event.pointerId);
     drag = {host, source, type: source.dataset.type, id: event.pointerId, x: event.clientX, y: event.clientY};
   };
@@ -363,12 +353,13 @@ function flyCoins(cell, balance) {
 }
 
 function collect() {
-  if (busy || !route.length || drag?.active) return;
+  if (!field || busy || drag?.active) return;
+  if (!route.length) return finish(preview);
   busy = true;
   $('help').disabled = true;
   board.inert = true;
   $('pickHint').hidden = true;
-  $('actions').innerHTML = '<button id="fast">跳过动画</button>';
+  $('note').textContent = '再点「下一天」可跳过动画';
   const result = preview;
   let timer, n = 0, balance = score;
   function done() {
@@ -394,7 +385,7 @@ function collect() {
     n++;
     timer = setTimeout(play, Math.max(160, 340 - n * 30));
   }
-  $('fast').onclick = done;
+  $('collect').onclick = done;
   if (reduceMotion.matches) done();
   else play();
 }

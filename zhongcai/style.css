@@ -388,10 +388,9 @@ h2 { font-size: 1.37em; margin: .7em 0 .45em; }
 .seed small { font-size: .88em; }
 .desc { display: block; font-size: clamp(12px, 1.43cqi, 21px); font-weight: 500; margin-top: .16em; }
 #actions, form { gap: 10px; justify-content: center; margin-top: 1.15em; }
-#actions { flex-wrap: wrap; }
 #actions p { font-size: .97em; font-weight: bold; padding: .55em 0; color: var(--leaf); text-align: center; }
 #actions button { flex: 1; padding: .45em .3em; }
-#actions .primary { flex-basis: 100%; font-size: 1.18em; }
+#actions .primary { font-size: 1.18em; }
 #summary { flex: 1; align-content: center; }
 .chain { display: flex; gap: .18em; justify-content: center; margin: .5em 0 1em; }
 .chain > span { flex: 1; max-width: 4em; text-align: center; position: relative; }
@@ -484,6 +483,4 @@ dialog h2 { margin-top: 0; }
   .field { width: min(100%, 286px); }
   .chain { font-size: 9px; }
   .chain + p { display: none; }
-  #actions:has(#collect) { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 4px; }
-  #actions:has(#collect) button { font-size: 12px; padding: 8px 0; }
 }
