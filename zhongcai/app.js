@@ -21,13 +21,16 @@ function neighbors(i) {
 function harvest(field, route) {
   const next = field.map(p => p && {...p});
   const corn = route.filter(i => field[i].type === 'corn').length;
-  const income = [];
+  const income = [], growth = [];
   let subtotal = 0, last, lastPrice = 0;
   for (const i of route) {
     const p = next[i];
     if (p.type === 'carrot') {
       for (const j of neighbors(i)) {
-        if (next[j]?.wait && income[j] === undefined) next[j].wait--;
+        if (next[j]?.wait && income[j] === undefined) {
+          next[j].wait--;
+          (growth[i] ??= []).push(j);
+        }
       }
     }
     const bonus = p.type === 'corn' ? 3 * (corn - 1) : 0;
@@ -42,7 +45,7 @@ function harvest(field, route) {
     p.wait = p.type === 'melon' ? 2 : 1;
   }
   const multiplier = route.length >= 5 ? 2 : 1;
-  return {next, income, subtotal, multiplier, total: subtotal * multiplier};
+  return {next, income, growth, subtotal, multiplier, total: subtotal * multiplier};
 }
 
 function morning(field) {
@@ -60,6 +63,7 @@ const dialog = document.querySelector('dialog');
 const goal = document.querySelector('progress');
 const finalDay = 6;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let effects;
 let day, score, garden, seed, field, route, preview, busy, receipts;
 
 function newGame() {
@@ -187,6 +191,13 @@ function render() {
     return;
   }
 
+  // 进入收菜阶段再加载渲染器，选菜和种植不必等待它。
+  if (!reduceMotion.matches) {
+    effects ??= import('./harvest.js').catch(error => {
+      console.warn('收菜动画不可用，将直接结算', error);
+      return null;
+    });
+  }
   if (day === finalDay) $('note').textContent = '最后一天，点「下一天」结算交单';
   $('prompt').textContent = count ? `收菜顺序 · ${count} 株` : options ? '从哪一株开始收？' : '今天还没有熟菜';
   if (count) {
@@ -324,70 +335,59 @@ for (const host of [$('choices'), board]) {
   host.onlostpointercapture = event => { if (event.target === host) endDrag(event); };
 }
 
-// 使用当前格与钱包的位置，桌面和手机共用同一条飞行曲线。
-function flyCoins(cell, balance) {
-  const from = cell.getBoundingClientRect();
-  const to = document.querySelector('.goal .coin').getBoundingClientRect();
-  const x = from.left + from.width / 2, y = from.top + from.height / 2;
-  const dx = to.left + to.width / 2 - x, dy = to.top + to.height / 2 - y;
-  for (let k = -1; k <= 1; k++) {
-    const coin = document.createElement('i');
-    coin.className = 'coin flying';
-    coin.style.left = x + 'px';
-    coin.style.top = y + 'px';
-    document.body.append(coin);
-    const flight = coin.animate([
-      {transform: 'scale(.2)', opacity: 0},
-      {transform: `translate(${k * 24}px,-36px) scale(1.2)`, opacity: 1, offset: .24},
-      {transform: `translate(${dx * .45 + k * 28}px,${dy * .68 - 40}px) rotate(220deg)`, offset: .62},
-      {transform: `translate(${dx}px,${dy}px) rotate(360deg) scale(.65)`, opacity: 1}
-    ], {duration: 510, delay: 75 + k * 42, fill: 'backwards', easing: 'ease-in-out'});
-    flight.onfinish = () => {
-      if (k === 0 && coin.isConnected) {
-        displayScore(balance);
-        bounce($('score'), 1.4);
-      }
-      coin.remove();
-    };
-  }
-}
-
-function collect() {
+async function collect() {
   if (!field || busy || drag?.active) return;
-  if (!route.length) return finish(preview);
+  if (!route.length || reduceMotion.matches) return finish(preview);
   busy = true;
   $('help').disabled = true;
   board.inert = true;
   $('pickHint').hidden = true;
   $('note').textContent = '再点「下一天」可跳过动画';
+  $('prompt').textContent = '正在收菜…';
+
   const result = preview;
-  let timer, n = 0, balance = score;
+  let stop, balance = score;
+  // 即使模块加载超时、绘制中断或玩家连续跳过，也只交付这一次的预览结果。
+  const timeout = setTimeout(done, 9000);
   function done() {
-    if (!busy) return;
-    clearTimeout(timer);
-    document.querySelectorAll('.flying').forEach(coin => coin.remove());
+    if (!busy || preview !== result) return;
+    clearTimeout(timeout);
+    stop?.();
     $('payout').hidden = true;
     finish(result);
   }
-  function play() {
-    if (n === route.length) {
-      $('payout').textContent = `+${result.total} 金币`;
-      $('payout').hidden = false;
-      timer = setTimeout(done, 750);
-      return;
-    }
-    const cell = plots[route[n]];
-    $('prompt').textContent = `正在收菜 · ${n + 1} / ${route.length}`;
-    $('summary').querySelector('.chain').children[n].classList.add('sold');
-    cell.classList.add('pop');
-    balance += result.income[route[n]] * result.multiplier;
-    flyCoins(cell, balance);
-    n++;
-    timer = setTimeout(play, Math.max(160, 340 - n * 30));
-  }
   $('collect').onclick = done;
-  if (reduceMotion.matches) done();
-  else play();
+  const fx = await effects;
+  if (!fx || preview !== result) return done();
+
+  const steps = route.map(i => ({
+    cell: plots[i], type: field[i].type,
+    growth: result.growth[i]?.map(j => plots[j]),
+    income: result.income[i] * result.multiplier
+  }));
+  try {
+    stop = fx.play(steps, {
+      multiplier: result.multiplier,
+      pick(n) {
+        $('prompt').textContent = `正在收菜 · ${n + 1} / ${steps.length}`;
+        document.querySelector('.chain').children[n].classList.add('sold');
+        steps[n].cell.classList.add('pop');
+      },
+      credit(n) {
+        balance += steps[n].income;
+        displayScore(balance);
+        bounce($('score'), 1.4);
+      },
+      payout() {
+        $('payout').textContent = `+${result.total} 金币`;
+        $('payout').hidden = false;
+      },
+      done
+    });
+  } catch (error) {
+    console.warn('跳过收菜动画', error);
+    done();
+  }
 }
 
 function finish(result) {

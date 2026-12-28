@@ -1,0 +1,227 @@
+import { Application, Graphics, GraphicsContext, ImageSource, Rectangle, Sprite, Text, Texture } from './pixi-8.24.0.min.js';
+
+const canvas = document.getElementById('harvestFx');
+const app = new Application();
+const sheet = new Image();
+sheet.src = 'crops.webp';
+await Promise.all([sheet.decode(), app.init({
+  canvas, autoStart: false, backgroundAlpha: 0, antialias: true,
+  width: 1, height: 1, resolution: Math.min(devicePixelRatio, 2),
+  preference: ['webgl', 'canvas'], eventMode: 'none'
+})]);
+
+// 与卡片使用同一张 3×2 贴纸图，整局共享纹理和金币图形。
+const textures = {};
+const source = new ImageSource({resource: sheet, autoGenerateMipmaps: true});
+const w = sheet.width / 3, h = sheet.height / 2;
+['pepper', 'cabbage', 'carrot', 'melon', 'corn', 'garlic'].forEach((type, i) => {
+  textures[type] = new Texture({source, frame: new Rectangle(i % 3 * w, Math.floor(i / 3) * h, w, h)});
+});
+const coin = new GraphicsContext()
+  .circle(0, 1, 11).fill(0xb46320).stroke({color: 0xfff8d2, width: 2})
+  .circle(0, -1, 10).fill(0xffca31)
+  .circle(0, -1, 7).fill(0xff9d21).stroke({color: 0xffec69, width: 1.5})
+  .star(0, -1, 5, 6, 3.4).fill(0xfff599);
+const paper = [0xffda47, 0xfff9cd, 0xff8a42, 0x95da47];
+
+function sticker(type) {
+  const sprite = new Sprite(textures[type]);
+  sprite.anchor.set(.5);
+  return sprite;
+}
+
+// 所有坐标相对于 main，页面滚动时画布、地块和钱包一起移动。
+export function play(steps, events) {
+  const main = canvas.parentElement;
+  const targets = new Map();
+  function point(element) {
+    if (!targets.has(element)) targets.set(element, {});
+    return targets.get(element);
+  }
+  const wallet = point(main.querySelector('.goal .coin'));
+  const center = point(main.querySelector('.field'));
+  const positions = steps.map(step => point(step.cell.querySelector('.veg')));
+  let size;
+  function measure() {
+    const area = main.getBoundingClientRect();
+    app.renderer.resize(main.clientWidth, main.clientHeight);
+    for (const [element, target] of targets) {
+      const r = element.getBoundingClientRect();
+      target.width = r.width;
+      target.x = r.left - area.left + r.width / 2;
+      target.y = r.top - area.top + r.height / 2;
+    }
+    size = Math.max(38, positions[0].width);
+  }
+
+  const frames = [], cues = [];
+  function animate(object, start, duration, draw) {
+    object.visible = false;
+    app.stage.addChild(object);
+    frames.push(time => {
+      const t = (time - start) / duration;
+      object.visible = t >= 0 && t < 1;
+      if (object.visible) draw(object, t);
+    });
+  }
+
+  function label(pos, start, text, color, lift) {
+    const tag = new Text({text, style: {
+      fontFamily: ['Arial', 'Microsoft YaHei', 'sans-serif'], fontWeight: '900',
+      fontSize: 42, fill: color, stroke: {color: 0x593015, width: 8, join: 'round'},
+      dropShadow: {color: 0x682f11, distance: 4, blur: 1, alpha: .65}
+    }});
+    tag.anchor.set(.5);
+    tag.zIndex = 3;
+    animate(tag, start, 630, (o, t) => {
+      const scale = Math.max(.44, size / 102) * (1 - (1 - t) ** 12 + .22 * Math.sin(Math.min(t * 3, 1) * Math.PI));
+      o.scale.set(scale);
+      o.position.set(pos.x, pos.y - size * (lift + .67 * (1 - (1 - t) ** 3)));
+      o.rotation = -.13 * (1 - t);
+      o.alpha = Math.min(1, (1 - t) * 4);
+    });
+  }
+
+  // 纸屑沿抛物线散开，收尾时从整块田的中心撒出。
+  function burst(pos, start, colors, finale = false) {
+    const count = finale ? 30 : 11;
+    for (let j = 0; j < count; j++) {
+      const angle = j * 2.4;
+      const piece = new Graphics();
+      if (j % 3) piece.roundRect(-3, -6, 6, 12, 2);
+      else piece.star(0, 0, 4, 10, 3);
+      piece.fill(colors[j % colors.length]).stroke({color: 0xfff9dc, width: 1.5});
+      animate(piece, start, finale ? 740 : 485, (o, t) => {
+        const r = size * (finale ? 3.3 : 1.12);
+        const d = (1 - (1 - t) ** 2) * r * (.62 + .19 * (j % 3));
+        o.position.set(pos.x + Math.cos(angle) * d,
+          pos.y + Math.sin(angle) * d * .62 + r * (t * t - t * 1.24));
+        o.rotation = angle + t * 5;
+        o.scale.set(Math.max(.58, size / 74) * (1 - t ** 3));
+      });
+    }
+  }
+
+  // 沿弧线传递技能。复售用上一株的半透明贴纸，催熟用绿叶。
+  function send(from, to, start, duration, object, color, width) {
+    const arc = (o, t) => {
+      const dx = to.x - from.x, dy = to.y - from.y;
+      const bend = Math.sin(Math.PI * t);
+      o.position.set(from.x + dx * t + dy * .24 * bend,
+        from.y + dy * t - size * .55 * (1 - t) - Math.min(size, Math.abs(dx) * .42) * bend);
+    };
+    for (let k = 1; k <= 7; k++) {
+      const spark = new Graphics().star(0, 0, 4, 12 - k, 5 - k * .4).fill(color);
+      animate(spark, start + k * 19, duration, (o, t) => {
+        arc(o, t);
+        o.scale.set(Math.min(1, size / 60));
+        o.rotation = t * 4;
+        o.alpha = (1 - t ** 4) * (1 - k * .09);
+      });
+    }
+    object.zIndex = 2;
+    const originalWidth = object.getLocalBounds().width;
+    animate(object, start, duration, (o, t) => {
+      arc(o, t);
+      o.scale.set(width * size / originalWidth * (.55 + .55 * Math.sin(Math.PI * t)));
+      o.rotation = (t - .5) * .8;
+    });
+  }
+
+  function coins(pos, start, count) {
+    for (let j = 0; j < count; j++) {
+      const side = j % 2 ? 1 : -1;
+      const spread = side * (.35 + .22 * j);
+      const token = new Graphics(coin);
+      token.zIndex = 1;
+      animate(token, start + j * 34, 615, (o, t) => {
+        const u = t ** 2.5;
+        const hop = Math.sin(Math.PI * t);
+        o.position.set(pos.x + (wallet.x - pos.x) * u + spread * size * hop,
+          pos.y + (wallet.y - pos.y) * u - size * ((1 + j % 3 * .28) * hop + .5 * (1 - u)));
+        const s = Math.max(.64, size / 75) * (.65 + .45 * hop);
+        o.scale.set(s * (.27 + .73 * Math.abs(Math.cos(t * 8 + j))), s);
+        o.rotation = side * hop * .35;
+      });
+    }
+  }
+
+  let start = 0;
+  steps.forEach(({type, income, growth}, n) => {
+    const pos = positions[n];
+    const next = positions[n + 1];
+    const boosted = steps[n - 1]?.type === 'pepper';
+    const echo = type === 'garlic' && n > 0;
+    const interval = type === 'pepper' || steps[n + 1]?.type === 'garlic' ? 745 : Math.max(390, 580 - n * 46);
+    cues.push({time: start, run: () => events.pick(n)});
+    // 蓄力、离地、停顿，最后收缩成金币。
+    const sprite = sticker(type);
+    sprite.zIndex = 1;
+    animate(new Graphics().ellipse(0, 0, 1, .3).fill(0x603014), start, 480, (o, t) => {
+      o.position.set(pos.x, pos.y + size * .35);
+      o.scale.set(size * (.4 - .26 * t));
+      o.alpha = .4 * (1 - t);
+    });
+    animate(sprite, start, 490, (o, t) => {
+      const press = Math.sin(Math.PI * Math.min(1, t / .23));
+      const lift = Math.max(0, (t - .23) / .77);
+      const swell = Math.sin(Math.PI * lift) * (boosted ? .89 : .48);
+      const s = size / w * (1 + swell) * (1 - lift ** 6);
+      o.position.set(pos.x, pos.y + size * (.12 * press - lift * (1.72 - lift)));
+      o.scale.set(s * (1 + .16 * press), s * (1 - .23 * press));
+      o.rotation = (n % 2 ? 1 : -1) * (.18 * press - .28 * lift);
+    });
+    if (boosted || echo) {
+      label(pos, start, boosted && echo ? '×2 复售' : boosted ? '×2' : '复售', boosted ? 0xffcc51 : 0xe7caff, 1);
+    }
+    burst(pos, start + 170, type === 'melon' ? [0xf4523f, 0xb8e74a, 0xffffff, 0x4aaa4c] : paper);
+    label(pos, start + 365, '+' + income, 0xffed77, .3);
+    coins(pos, start + 395, income >= 20 ? 7 : 4);
+    cues.push({time: start + 1040, run: () => events.credit(n)});
+
+    if (type === 'pepper' && next) {
+      const flame = new Graphics().moveTo(-17, 0).lineTo(-15, -14).lineTo(-7, -9)
+        .lineTo(0, -27).lineTo(11, -11).lineTo(16, -15).lineTo(17, 0)
+        .arc(0, 0, 17, 0, Math.PI).closePath().fill(0xf9501b).stroke({color: 0xfffacc, width: 2.5})
+        .circle(0, 2, 12).fill(0xffae22).star(0, 2, 4, 10, 4).fill(0xffffc0);
+      send(pos, next, start + 300, interval - 300, flame, 0xffb415, .57);
+    }
+    if (steps[n + 1]?.type === 'garlic') {
+      const ghost = sticker(type);
+      ghost.alpha = .76;
+      send(pos, next, start + 370, interval - 285, ghost, 0xeabaff, .95);
+    }
+    for (const cell of growth || []) {
+      const leaf = new Graphics().ellipse(-5, -4, 5, 10).fill(0xb9ee4e).ellipse(6, 0, 8, 5).fill(0x68bd34);
+      const target = point(cell.querySelector('.veg'));
+      send(pos, target, start + 130, 255, leaf, 0xcdff6c, .45);
+      label(target, start + 370, '催熟', 0xc9ff83, .55);
+    }
+    if (next) start += interval;
+  });
+  cues.push({time: start + 1150, run: events.payout});
+  if (events.multiplier > 1) label(center, start + 1100, '丰收 ×' + events.multiplier, 0xffe66d, .65);
+  burst(center, start + 1150, paper, true);
+  cues.sort((a, b) => a.time - b.time);
+  const began = performance.now();
+  function frame() {
+    const time = performance.now() - began;
+    while (cues.length && cues[0].time <= time) cues.shift().run();
+    for (const draw of frames) draw(time);
+    if (time >= start + 1900) events.done();
+  }
+  function stop() {
+    app.stop();
+    app.ticker.remove(frame);
+    resize.disconnect();
+    canvas.hidden = true;
+    for (const child of app.stage.removeChildren()) child.destroy();
+  }
+  const resize = new ResizeObserver(measure);
+  measure();
+  resize.observe(main);
+  canvas.hidden = false;
+  app.ticker.add(frame);
+  app.start();
+  return stop;
+}

@@ -63,7 +63,7 @@ button:focus-visible { outline: 4px solid #156dbb; outline-offset: 2px; }
   button:enabled:hover { transform: translateY(-2px); filter: brightness(1.045); }
 }
 button:enabled:active { transform: translateY(2px); }
-main { container-type: inline-size; width: min(96%, 1460px, max(770px, 145svh)); padding: 6px 0 14px; }
+main { position: relative; container-type: inline-size; width: min(96%, 1460px, max(770px, 145svh)); padding: 6px 0 14px; }
 header, .order, .goal > div, .game, h1, #actions, form, .seed, .line, ol, li {
   display: flex;
   align-items: center;
@@ -269,22 +269,17 @@ progress::-moz-progress-bar { background: #57922d; border-radius: 99px; }
   border: 1px solid #6f4422;
 }
 .badge:empty { display: none; }
-.pop .veg { animation: pluck .48s ease-in both; }
-.pop small { background-color: #ffea72; color: #58370d; }
+.pop .crop { visibility: hidden; }
 #score { display: inline-block; }
-.coin.flying {
-  position: fixed;
-  z-index: 5;
+#harvestFx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
   pointer-events: none;
-  font-size: clamp(16px, 1.8vw, 26px);
-  margin: -.5em;
 }
 .butterfly { display: none; }
-@keyframes pluck {
-  18% { transform: scale(1.12, .78); }
-  55% { transform: translateY(-40%) scale(1.2) rotate(-12deg); }
-  100% { transform: translateY(-100%) scale(.25) rotate(18deg); opacity: 0; }
-}
 @media (prefers-reduced-motion: no-preference) {
   .plot .veg { transition: transform .25s; }
   .planted-now .crop::after {
@@ -308,7 +303,6 @@ progress::-moz-progress-bar { background: #57922d; border-radius: 99px; }
   #board:not(.picking) .plot:not(.growing) .veg { animation: sway 3.6s ease-in-out infinite alternate; }
   .plot:nth-child(3n) .veg { animation-delay: -.5s; }
   .plot:nth-child(3n + 1) .veg { animation-delay: -.9s; }
-  .plot.pop .veg { animation-delay: 0s; }
   .panel li { transition: background-color .28s, color .28s; }
   .seed { animation: deal .32s ease-out backwards; }
   .seed:nth-child(2) { animation-delay: 55ms; }
@@ -361,7 +355,7 @@ progress::-moz-progress-bar { background: #57922d; border-radius: 99px; }
   text-shadow: 0 6px #573019;
   pointer-events: none;
   white-space: nowrap;
-  z-index: 2;
+  z-index: 3;
 }
 .panel {
   --rim: clamp(8px, 1.2cqi, 17px);
