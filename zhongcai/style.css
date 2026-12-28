@@ -165,9 +165,41 @@ progress::-moz-progress-bar { background: #57922d; border-radius: 99px; }
   border: 8px solid transparent;
   border-top-color: var(--leaf);
 }
-#pickHint:not([hidden]) + #board .plot:enabled, .plot.start {
+#board:not([inert]) .plot.ready {
   outline: 3px solid #fff9a6;
   background-color: #8bb83c;
+}
+.picking, .seed { touch-action: none; user-select: none; -webkit-touch-callout: none; }
+.seed { cursor: grab; }
+.seed.lifted { opacity: .65; }
+.ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: clamp(58px, 9vw, 110px);
+  filter: drop-shadow(0 9px 5px #51290a80);
+  pointer-events: none;
+  z-index: 4;
+}
+.plot.target { outline: 4px solid #fff; background-color: #86b630; }
+.picking .plot:disabled:not(.marked) .crop { opacity: .68; }
+.link {
+  position: absolute;
+  inset: 0;
+  translate: -30% -30%;
+  pointer-events: none;
+  z-index: 2;
+  filter: drop-shadow(1px 1px 1px #3e2400) drop-shadow(-1px -1px #784b0a);
+}
+.link::before {
+  content: '';
+  position: absolute;
+  left: 94%;
+  top: 38%;
+  width: 22%;
+  height: 24%;
+  background: #fff6bb;
+  clip-path: polygon(0 4%, 100% 50%, 0 96%);
 }
 .plot {
   position: relative;
@@ -231,6 +263,7 @@ progress::-moz-progress-bar { background: #57922d; border-radius: 99px; }
 .plot.growing .veg { transform: scale(.65); }
 .plot small, .badge {
   position: relative;
+  z-index: 1;
   top: 60%;
   padding: 1px 5px;
   border-radius: 16px;
@@ -241,7 +274,10 @@ progress::-moz-progress-bar { background: #57922d; border-radius: 99px; }
   font-size: 2.2cqi;
   line-height: 1.25;
 }
-.plot.marked { outline: 3px solid #fff7a0; }
+.plot.marked { outline: 3px solid #fff7a0; background-color: #df9133; }
+.plot.marked .veg { transform: scale(.9); }
+.plot.marked small, .plot.marked .badge { top: 55%; }
+.plot.tail { background-color: #f8b932; outline-color: white; }
 .marked small { color: #ffec82; }
 .badge {
   order: -1;
@@ -250,13 +286,88 @@ progress::-moz-progress-bar { background: #57922d; border-radius: 99px; }
   color: var(--ink);
   border: 1px solid #6f4422;
 }
-.pop .veg { animation: pluck .4s ease; }
+.badge:empty { display: none; }
+.pop .veg { animation: pluck .48s ease-in both; }
 .pop small { background-color: #ffea72; color: #58370d; }
-@keyframes pluck { 40% { transform: translateY(-20%) scale(1.18) rotate(-10deg); } }
+#score { display: inline-block; }
+.coin.flying {
+  position: fixed;
+  z-index: 5;
+  pointer-events: none;
+  font-size: clamp(16px, 1.8vw, 26px);
+  margin: -.5em;
+}
+.butterfly { display: none; }
+@keyframes pluck {
+  18% { transform: scale(1.12, .78); }
+  55% { transform: translateY(-40%) scale(1.2) rotate(-12deg); }
+  100% { transform: translateY(-100%) scale(.25) rotate(18deg); opacity: 0; }
+}
 @media (prefers-reduced-motion: no-preference) {
-  .plot:enabled:hover .veg { transform: translateY(-6%) scale(1.04); }
-  .plot:not(.pop):not(.marked) .veg:has(~ .badge) { animation: sprout .32s ease-out; }
-  @keyframes sprout { from { scale: .8; } 65% { scale: 1.08; } }
+  .plot .veg { transition: transform .25s; }
+  .planted-now .crop::after {
+    content: '';
+    position: absolute;
+    top: 57%;
+    width: .55em;
+    height: .55em;
+    border-radius: 20%;
+    background: #ffdb88;
+    box-shadow: -2em -.8em #904421, 2.4em -1em #ffe3a4, -1.8em -2.5em #fceba3, 1.3em -2.6em #954924;
+    animation: soil .42s ease-out both;
+  }
+  @keyframes soil {
+    from { scale: .15; opacity: 0; }
+    36% { scale: 1.45; opacity: 1; }
+    to { scale: 1.75; translate: 0 120%; opacity: 0; }
+  }
+  .plot:enabled:not(.growing):hover .veg { transform: translateY(-6%) scale(1.04); }
+  #board:not([inert]) .plot.ready .veg { animation: bob 1.6s ease-in-out infinite; }
+  #board:not(.picking) .plot:not(.growing) .veg { animation: sway 3.6s ease-in-out infinite alternate; }
+  .plot:nth-child(3n) .veg { animation-delay: -.5s; }
+  .plot:nth-child(3n + 1) .veg { animation-delay: -.9s; }
+  .plot.pop .veg { animation-delay: 0s; }
+  .link::before { animation: connect .25s ease-out; }
+  .panel li { transition: background-color .28s, color .28s; }
+  .seed { animation: deal .32s ease-out backwards; }
+  .seed:nth-child(2) { animation-delay: 55ms; }
+  .seed:nth-child(3) { animation-delay: 110ms; }
+  .seed .veg { transition: transform .24s; }
+  .seed:is(:hover, [aria-pressed=true]) .veg { transform: rotate(-9deg) scale(1.12); }
+  .planted, #pickHint:not([hidden]), #payout:not([hidden]), dialog[open] { animation: arrive .35s ease-out; }
+  .chain > span:last-child { animation: arrive .24s ease-out; }
+  .chain .sold .veg { animation: bob .34s; }
+  .butterfly {
+    display: flex;
+    position: absolute;
+    left: 40%;
+    top: 8%;
+    pointer-events: none;
+    filter: drop-shadow(0 4px 2px #56360c50);
+    animation: flutter 9s ease-in-out infinite;
+  }
+  .butterfly::before, .butterfly::after {
+    content: '';
+    width: 1.6cqi;
+    height: 2.5cqi;
+    border-radius: 65% 90% 30% 80%;
+    background: #f59c50;
+    border: 1px solid #fff6bc;
+    transform-origin: right;
+    animation: flap .32s ease-in-out alternate infinite;
+  }
+  .butterfly::after { border-radius: 90% 65% 80% 30%; transform-origin: left; }
+  @keyframes flutter {
+    0%, 100% { transform: translate(-3cqi, 2cqi) rotate(-24deg); }
+    35% { transform: translate(6cqi, -6cqi) rotate(18deg); }
+    70% { transform: translate(10cqi, 0) rotate(30deg); }
+  }
+  @keyframes flap { to { transform: scaleX(.25); } }
+  @keyframes bob { 50% { translate: 0 -7%; rotate: 4deg; } }
+  @keyframes sway { from { rotate: -2deg; } to { rotate: 2deg; } }
+  @keyframes connect { from { translate: -80%; opacity: 0; } }
+  @keyframes deal { from { translate: 0 .6em; rotate: -2deg; opacity: .3; } }
+  @keyframes arrive { from { scale: .75; opacity: 0; } 64% { scale: 1.06; } }
 }
 #payout {
   position: absolute;
@@ -302,6 +413,12 @@ h2 { font-size: 1.37em; margin: .7em 0 .45em; }
 #actions button { flex: 1; padding: .45em .3em; }
 #actions .primary { flex-basis: 100%; font-size: 1.18em; }
 #summary { flex: 1; align-content: center; }
+.chain { display: flex; gap: .18em; justify-content: center; margin: .5em 0 1em; }
+.chain > span { flex: 1; max-width: 4em; text-align: center; position: relative; }
+.chain .veg { display: block; width: 100%; }
+.chain b { font-size: .9em; color: var(--leaf); }
+.chain span + span::before { content: '›'; position: absolute; left: -.18em; top: 15%; color: #aa6719; font-weight: bold; }
+.chain .sold { background: #ffdf7f; border-radius: 1em; }
 .planted { text-align: center; padding: 12px; border-radius: 14px; box-shadow: var(--lift); }
 .planted .veg { display: block; width: 76px; height: 76px; margin: 0 auto 6px; }
 .line { justify-content: space-between; font-weight: 700; padding: 5px 0; gap: 7px; }
@@ -365,10 +482,12 @@ dialog h2 { margin-top: 0; }
   #summary .line { display: inline-flex; margin-right: 8px; padding: 0; gap: 3px; font-size: 12px; }
   ol[hidden] ~ #summary .line { width: 46%; }
   .planted { padding: 5px; font-size: 12px; }
-  .planted .veg { display: inline-block; vertical-align: middle; width: 28px; height: 28px; margin: 0 4px 0 0; }
-  #summary .veg { width: 22px; height: 22px; }
+  .planted .veg { display: inline-block; vertical-align: middle; width: 22px; height: 22px; margin: 0 4px 0 0; }
+  .chain { margin: 0; font-size: 10px; }
+  .chain b { font-size: 11px; }
+  #summary .chain + p { font-size: 12px; margin: 0; }
   #summary p { margin: 4px 0; }
-  #summary .total { font-size: 16px; padding-top: 4px; }
+  #summary .total { font-size: 16px; padding-top: 4px; margin-bottom: 0; }
 }
 @media (max-width: 700px) and (max-height: 710px) {
   header { margin-bottom: 12px; gap: 7px; }
@@ -383,6 +502,8 @@ dialog h2 { margin-top: 0; }
 }
 @media (max-width: 700px) and (max-height: 610px) {
   .field { width: min(100%, 286px); }
+  .chain { font-size: 9px; }
+  .chain + p { display: none; }
   #actions:has(#collect) { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 4px; }
   #actions:has(#collect) button { font-size: 12px; padding: 8px 0; }
 }
