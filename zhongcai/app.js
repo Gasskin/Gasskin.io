@@ -326,6 +326,10 @@ for (const host of [$('choices'), board]) {
     drag = {host, source, type: source.dataset.type, id: event.pointerId, x: event.clientX, y: event.clientY};
   };
   host.onpointermove = moveDrag;
+  // 阻止浏览器把拖种或连选当成惯性滑动，吞掉紧接着的按钮点击。
+  host.addEventListener('touchmove', event => {
+    if (drag?.active && event.cancelable) event.preventDefault();
+  }, {passive: false});
   host.onpointerup = host.onpointercancel = endDrag;
   host.onlostpointercapture = event => { if (event.target === host) endDrag(event); };
 }
