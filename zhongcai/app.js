@@ -5,6 +5,7 @@ const goal = document.querySelector('progress');
 const finalDay = orders.length * daysPerOrder;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const saveKey = 'zhongcai:orders:v1';
+const termPattern = new RegExp(Object.keys(glossary).sort((a, b) => b.length - a.length).join('|'), 'g');
 let effects;
 let day, score, garden, hand, seed, field, routes, activeRound, preview, busy, receipts, ended;
 
@@ -31,16 +32,20 @@ function deal() {
   render();
 }
 
+function describe(text) {
+  return text.replace(termPattern, word =>
+    `<button type="button" class="term" aria-haspopup="dialog">${word}</button>`);
+}
+
 function showCards() {
   $('choices').innerHTML = hand.map(t => {
     const c = crops[t];
-    const wait = c.wait ? `<span class="ripen">${c.wait === 1 ? '明天' : '后天'}成熟</span>` : '';
-    return `<button class="seed" data-type="${t}" data-grade="${c.grade}">
+    const wait = c.wait ? `<span class="ripen">${c.wait === 1 ? '明天' : '后天'}${describe('成熟')}</span>` : '';
+    return `<div class="seed" data-type="${t}" data-grade="${c.grade}">
       ${icon(t)}<span class="copy">
-        <strong>${c.name}<small><i class="coin"></i>${c.price}</small>${wait}</strong>
-        <span class="desc">${c.skill}</span>
-        <span class="sr">品质 ${'白绿蓝紫橙'[c.grade - 1]}</span>
-      </span></button>`;
+        <strong><button class="seed-name" aria-describedby="skill-${t}" aria-label="${c.name}，${c.price} 金币，品质${'白绿蓝紫橙'[c.grade - 1]}${c.wait ? '，' + c.wait + ' 天后成熟' : ''}">${c.name}</button><small><i class="coin"></i>${c.price}</small>${wait}</strong>
+        <span class="desc" id="skill-${t}">${describe(c.skill)}</span>
+      </span></div>`;
   }).join('');
 }
 
@@ -81,9 +86,10 @@ function popup(title, body, ok, confirm) {
   $('heading').textContent = title;
   $('message').textContent = body;
   dialog.querySelector('[value=ok]').textContent = ok;
+  dialog.querySelector('[value=cancel]').hidden = !confirm;
   dialog.returnValue = '';
   dialog.onclose = () => {
-    if (dialog.returnValue === 'ok') confirm();
+    if (dialog.returnValue === 'ok') confirm?.();
   };
   dialog.showModal();
 }
@@ -119,7 +125,7 @@ function showField() {
     const ready = field && n < 0 && wait === 0 && preview.count < dailyLimit;
     const badge = n >= 0 ? n + 1 : p && field && p !== garden[i] ? '新' : '';
     const label = p ? crops[p.type].name + (wait ? `，还要 ${wait} 天成熟` : `，售价 ${p.price} 金币`) : '空地';
-    cell.title = p ? label + ' · ' + crops[p.type].skill.replace(/<\/?(em|b)>/g, '') : label;
+    cell.title = p ? label + ' · ' + crops[p.type].skill.replace(/<\/?b>/g, '') : label;
     if (n >= 0) cell.title = `第 ${k + 1} 轮第 ${n + 1} 株 · ${cell.title}` + (k === activeRound ? ' · 点击撤回' : '');
     cell.setAttribute('aria-label', `第${Math.floor(i / side) + 1}行第${i % side + 1}列，${cell.title}`);
     cell.disabled = ended || (field ? !ready && k !== activeRound : !seed);
@@ -181,10 +187,10 @@ function render() {
   if (!field) {
     const full = garden.every(Boolean);
     $('prompt').textContent = seed ? (full ? `选一株换成${crops[seed].name}` : `点一块地种下${crops[seed].name}`) :
-      full ? '地已种满，可以换种或跳过' : '选一株，拖到地里';
-    for (const card of $('choices').children) card.setAttribute('aria-pressed', card.dataset.type === seed);
+      full ? '地已种满，可以换种或跳过' : '点选或拖动菜苗';
+    for (const card of $('choices').children) card.querySelector('.seed-name').setAttribute('aria-pressed', card.dataset.type === seed);
     if (!garden.some(Boolean)) {
-      $('actions').innerHTML = seed ? '<p>再点一次卡片可取消选择</p>' : '<p>也可以先点菜苗，再点一块地</p>';
+      $('actions').innerHTML = seed ? '<p>再点一次卡片可取消选择</p>' : '<p>点带下划线的关键词查看说明</p>';
       return;
     }
     const action = seed ? '<p>再点卡片取消</p>' : '<p>种下后位置固定</p>';
@@ -217,10 +223,11 @@ function showHarvest(options) {
     $('prompt').innerHTML = `已选 ${count} / ${dailyLimit} 株 <small>${remaining ? '还可选 ' + remaining + ' 株' : '今日已选满'}</small>`;
   }
   if (!count && (!dual || !options)) {
-    $('summary').innerHTML = options ?
-      `${seed ? `<div class="planted">${icon(seed)}<b>种好${crops[seed].name}了！</b><span class="desc">${crops[seed].skill}</span></div>` : ''}
-      <p>点「下一天」按顺序收菜。${day % daysPerOrder === 0 ? '没选就直接交单。' : '没选就全部留到明天。'}</p>` :
-      `<p>再等 ${Math.min(...field.filter(Boolean).map(p => p.wait))} 天就能收了。${day % daysPerOrder === 0 ? '今天仍需交单。' : ''}</p>`;
+    const planted = seed ? `<div class="planted">${icon(seed)}<b>已种下${crops[seed].name}</b><span class="desc">${describe(crops[seed].skill)}</span></div>` : '';
+    const hint = options ?
+      `点「下一天」按顺序收菜。${day % daysPerOrder === 0 ? '没选就直接交单。' : '没选就全部留到明天。'}` :
+      `再等 ${Math.min(...field.filter(Boolean).map(p => p.wait))} 天就能收获。${day % daysPerOrder === 0 ? '今天仍需交单。' : ''}`;
+    $('summary').innerHTML = planted + `<p>${hint}</p>`;
     return;
   }
 
@@ -229,7 +236,7 @@ function showHarvest(options) {
     const bonus = r.rewards.map(v => `${crops[v.type].name} +${v.amount}`).join('、');
     const chain = r.route.map((i, j) => {
       const type = field[i].type;
-      const detail = r.echoes[j].length ? ` · 再卖一次多赚了 ${r.income[i] - r.prices[j]} 金币` : '';
+      const detail = r.echoes[j].length ? ` · 复售收入 +${r.income[i] - r.prices[j]} 金币` : '';
       return `<span title="${crops[type].name}${detail}" aria-label="${crops[type].name} +${r.income[i]}${detail}">${icon(type)}<b>+${r.income[i]}</b></span>`;
     }).join('');
     const row = `<span class="chain${n > 7 ? ' long' : ''}">${chain}</span>`;
@@ -311,9 +318,17 @@ function pickCell(i, tap = false) {
   bounce(plots[i].querySelector('.veg'), .86);
 }
 
-$('choices').onclick = event => {
+document.querySelector('.panel').onclick = event => {
+  if (busy) return;
+  const term = event.target.closest('.term');
+  if (term) {
+    const [meaning, type, example] = glossary[term.textContent];
+    popup(term.textContent, meaning, '知道了');
+    $('message').insertAdjacentHTML('beforeend', `<span class="example">${icon(type)}<span>${example}</span></span>`);
+    return;
+  }
   const card = event.target.closest('.seed');
-  if (!card || field || busy) return;
+  if (!card || field) return;
   seed = seed === card.dataset.type ? null : card.dataset.type;
   render();
 };
@@ -385,10 +400,11 @@ function endDrag(event) {
 
 for (const host of [$('choices'), board]) {
   host.onpointerdown = event => {
-    const source = event.target.closest('button');
+    const source = event.target.closest('.seed, .plot');
     if (!source || !event.isPrimary || event.button !== 0 || busy || drag?.active) return;
     if (host === board && (!field || source.disabled)) return;
-    source.setPointerCapture(event.pointerId);
+    // 轻点时保留词条的点击目标，超过拖动阈值后仍可从文字起拖。
+    (event.target.closest('button') || source).setPointerCapture(event.pointerId);
     drag = {host, source, type: source.dataset.type, id: event.pointerId, x: event.clientX, y: event.clientY};
   };
   host.onpointermove = moveDrag;
@@ -499,7 +515,7 @@ function finish(result) {
   $('summary').innerHTML = orders.slice(0, orderIndex() + 1).map((o, i) =>
     `<div class="line">第 ${i + 1} 单 <strong>${sum(receipts.slice(i * daysPerOrder, (i + 1) * daysPerOrder))} / ${o.goal}</strong></div>`).join('') +
     `<p class="total">${day} 天收入 ${sum(receipts)} 金币</p>`;
-  $('note').textContent = success ? '四张订单都完成了！再试试其他搭配吧' : '先收辣椒，再收最贵的那株，最后用大蒜把它再卖一次。';
+  $('note').textContent = success ? '四张订单都完成了！再试试其他搭配吧' : '先收获辣椒，再收获售价最高的蔬果，最后用大蒜复售。';
   $('actions').innerHTML = '<button class="primary" id="retry">再玩一局</button>';
   $('retry').onclick = newGame;
 }

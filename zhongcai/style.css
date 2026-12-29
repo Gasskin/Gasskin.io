@@ -48,13 +48,13 @@ body {
 }
 .sr { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
 
-button, .order, .panel, dialog, li, #note, #pickHint, .plot small, .planted, .basket {
+button:where(:not(.term, .seed-name)), .seed, .order, .panel, dialog, li, #note, #pickHint, .plot small, .planted, .basket {
   background-color: var(--paper);
   background-image: url(paper.webp);
   background-size: 560px;
   background-blend-mode: overlay;
 }
-button {
+button:where(:not(.term, .seed-name)), .seed {
   font: inherit;
   font-weight: 750;
   color: inherit;
@@ -69,9 +69,9 @@ button {
 button:disabled { cursor: default; }
 button:focus-visible { outline: 4px solid #156dbb; outline-offset: 2px; }
 @media (hover:hover) {
-  button:enabled:hover { transform: translateY(-2px); filter: brightness(1.045); }
+  button:enabled:where(:not(.term, .seed-name)):hover, .seed:hover { transform: translateY(-2px); filter: brightness(1.045); }
 }
-button:enabled:active { transform: translateY(2px); }
+button:enabled:where(:not(.term, .seed-name)):active { transform: translateY(2px); }
 main { position: relative; container-type: inline-size; width: min(96%, 1460px, max(770px, 145svh)); padding: 6px 0 14px; }
 header, .order, .goal > div, .game, h1, #actions, form, .seed, .line, ol, li {
   display: flex;
@@ -313,7 +313,7 @@ progress::-moz-progress-bar { background: #57922d; border-radius: 99px; }
   .seed:nth-child(2) { animation-delay: 55ms; }
   .seed:nth-child(3) { animation-delay: 110ms; }
   .seed .veg { transition: transform .24s; }
-  .seed:is(:hover, [aria-pressed=true]) .veg { transform: translateY(-4%) scale(1.09); }
+  .seed:is(:hover, :has([aria-pressed=true])) .veg { transform: translateY(-4%) scale(1.09); }
   .planted, #pickHint:not([hidden]), #payout:not([hidden]), dialog[open] { animation: arrive .35s ease-out; }
   .chain > span:last-child { animation: arrive .24s ease-out; }
   .chain .sold .veg { animation: bob .34s; }
@@ -384,8 +384,8 @@ h2 { font-size: 1.37em; margin: .7em 0 .45em; }
   pointer-events: none;
 }
 .seed .veg { width: 27%; filter: drop-shadow(0 3px 2px #562f136b); }
-.seed[aria-pressed=true] { outline: 3px solid var(--leaf); outline-offset: 1px; }
-.seed[aria-pressed=true]::after {
+.seed:has([aria-pressed=true]) { outline: 3px solid var(--leaf); outline-offset: 1px; }
+.seed:has([aria-pressed=true])::after {
   content: '✓';
   position: absolute;
   top: -.32em;
@@ -405,9 +405,26 @@ h2 { font-size: 1.37em; margin: .7em 0 .45em; }
 .seed small { font-size: .77em; padding: .02em .44em; color: #613611; background: #fff7dc; border-radius: 1em; box-shadow: 0 1px 2px #7a4d2147; }
 .copy { min-width: 0; }
 .desc { display: block; font-size: clamp(12px, 1.32cqi, 20px); line-height: 1.45; font-weight: 500; margin-top: .18em; text-wrap: balance; }
-.desc em, .desc b { font-weight: 800; font-style: normal; white-space: nowrap; }
-.desc em { color: #00545e; }
-.desc b { color: #9c2313; }
+.seed-name, .term {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: inherit;
+}
+.term {
+  color: #00545e;
+  cursor: pointer;
+  font-weight: 750;
+  white-space: nowrap;
+  text-decoration: underline dotted;
+  text-underline-offset: .18em;
+  border-radius: .2em;
+}
+.term + .term { margin-left: .22em; }
+.term:is(:hover, :focus-visible, :active) { background: #fff4aa; text-decoration-style: solid; }
+.desc b, .example b { color: #9c2313; font-weight: 800; white-space: nowrap; }
 #actions, form { gap: 10px; justify-content: center; margin-top: 1.15em; }
 #actions p { font-size: .91em; font-weight: bold; padding: .55em 0; color: var(--leaf); text-align: center; }
 #actions button { flex: 1; padding: .45em .3em; }
@@ -469,6 +486,20 @@ dialog::backdrop { background: #1a331f80; }
 dialog h2 { margin-top: 0; }
 dialog[open] { display: flex; flex-direction: column; }
 #message { overflow-y: auto; overscroll-behavior: contain; }
+dialog:has(.example) h2 { color: #00545e; font-size: 1.3em; }
+dialog:has(.example) #message { line-height: 1.65; }
+.example {
+  display: flex;
+  align-items: center;
+  gap: .75em;
+  margin-top: .85em;
+  padding: .8em;
+  border: 1px dashed #d0ac66;
+  border-radius: .8em;
+  background: #ffefbf;
+  font-size: .94em;
+}
+.example .veg { width: 3.2em; }
 @container (max-width: 930px) {
   header { margin-bottom: 25px; }
   #note { margin-top: 23px; }
@@ -546,7 +577,7 @@ dialog[open] { display: flex; flex-direction: column; }
   #actions { margin-top: 8px; gap: 7px; }
   #actions button { padding: .36em .2em; }
   .seed .veg { width: 42px; }
-  .seed { padding-block: 1px 3px; }
+  .seed { padding: 1px 4px 3px; }
   #summary .total { padding-top: 3px; }
 }
 @media (max-width: 700px) and (max-height: 830px),

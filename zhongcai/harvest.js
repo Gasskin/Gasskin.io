@@ -110,7 +110,7 @@ export function play(steps, events) {
     }
   }
 
-  // 沿弧线传递技能。复售用上一株的半透明贴纸，催熟用绿叶。
+  // 沿弧线传递技能。复售用被复售蔬果的半透明贴纸，催熟用绿叶。
   function send(from, to, start, duration, object, color, width) {
     const arc = (o, t) => {
       const dx = to.x - from.x, dy = to.y - from.y;
@@ -176,7 +176,7 @@ export function play(steps, events) {
       o.scale.set(s * (1 - .1 * press));
     });
     if (boosted || echo) {
-      label(pos, start, boosted && echo ? '×2 再卖' : boosted ? '×2' : '再卖', boosted ? 0xffcc51 : 0xe7caff, 1);
+      label(pos, start, boosted && echo ? '×2 复售' : boosted ? '×2' : '复售', boosted ? 0xffcc51 : 0xe7caff, 1);
     }
     burst(pos, start + 170, type === 'melon' ? [0xf4523f, 0xb8e74a, 0xffffff, 0x4aaa4c] : paper);
     label(pos, start + 365, '+' + income, 0xffed77, .3);
