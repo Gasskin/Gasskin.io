@@ -17,8 +17,9 @@ async function loadSheet(url, columns, names) {
 }
 
 await Promise.all([
-  loadSheet('crops.webp', 3, Object.keys(crops).slice(0, 6)),
+  loadSheet('crops.webp', 3, cropTypes.slice(0, 6)),
   loadSheet('fruits.webp', 6, fruitTypes),
+  loadSheet('produce.webp', 3, produceTypes),
   app.init({
     canvas, autoStart: false, backgroundAlpha: 0, antialias: true,
     width: 1, height: 1, resolution: Math.min(devicePixelRatio, 2),
@@ -196,10 +197,10 @@ export function play(steps, events) {
   }
 
   let start = 0;
-  steps.forEach(({type, income, growth, echoes, round, multiplier}, n) => {
+  steps.forEach(({type, income, growth, echoes, round, multiplier, boost}, n) => {
     const pos = positions[n];
     const next = steps[n + 1]?.round === round ? positions[n + 1] : null;
-    const boosted = steps[n - 1]?.round === round && steps[n - 1].type === 'pepper';
+    const boosted = boost > 1;
     const echo = echoes.length > 0;
     const targets = next ? steps[n + 1].echoes : [];
     const interval = type === 'pepper' || targets.length ? 550 : Math.max(300, 500 - n * 55);
@@ -222,7 +223,8 @@ export function play(steps, events) {
     });
     if (boosted || echo) {
       flash(pos, start + 96, boosted ? 0xffdb61 : 0xefbdff);
-      label(pos, start, boosted && echo ? '×2 复售' : boosted ? '×2' : '复售', boosted ? 0xffcc51 : 0xe7caff, 1);
+      const effect = [boosted && '×' + boost, echo && '复售'].filter(Boolean).join(' ');
+      label(pos, start, effect, boosted ? 0xffcc51 : 0xe7caff, 1);
     }
     burst(pos, start + 170, type === 'melon' ? [0xf4523f, 0xb8e74a, 0xffffff, 0x4aaa4c] : paper);
     label(pos, start + 365, '+' + income, 0xffed77, .3);

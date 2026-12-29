@@ -42,7 +42,7 @@ function deal() {
 function describe(text) {
   return text
     .replace(/[^，]+，?/g, '<span class="phrase">$&</span>')
-    .replace(/不超过 \d+ 株|额外触发|\d+ (?:种蔬果|株玉米|次|步|晚)/g, '<span class="unit">$&</span>')
+    .replace(/不超过 \d+ 株|额外触发|\d+ (?:种蔬果|株玉米|次|步|晚|段|株)/g, '<span class="unit">$&</span>')
     .replace(termPattern, '<span class="term">$&</span>')
     .replace(/基础售价|售价|半价|全价/g, '<span class="reminder">$&</span>');
 }
@@ -66,9 +66,12 @@ function showCards() {
 }
 
 function icon(type) {
-  const index = fruitTypes.indexOf(type);
-  const tile = index < 0 ? '' : ` style="--x:${index % 6 * -100}%;--y:${Math.floor(index / 6) * -100}%"`;
-  return `<span class="veg ${type}${index < 0 ? '' : ' fruit'}"${tile} aria-hidden="true"></span>`;
+  const fruit = fruitTypes.includes(type);
+  const index = (fruit ? fruitTypes : produceTypes).indexOf(type);
+  const columns = fruit ? 6 : 3;
+  const sheet = index < 0 ? '' : fruit ? ' fruit' : ' produce';
+  const tile = index < 0 ? '' : ` style="--x:${index % columns * -100}%;--y:${Math.floor(index / columns) * -100}%"`;
+  return `<span class="veg ${type}${sheet}"${tile} aria-hidden="true"></span>`;
 }
 
 // 只存已确定的状态。播放过程中刷新会恢复待确认队列，不重发候选、不重复入账。
@@ -376,6 +379,11 @@ function showHarvest(options) {
       $('pickHint').textContent = '每多复售一种，红枣多奖 4 金币';
     } else if (type === 'passion' && day < finalDay && preview.next[i].price > field[i].price) {
       $('pickHint').textContent = '接力成功，百香果明天涨 3 金币';
+    } else if (type === 'peach') {
+      $('pickHint').textContent = `当前留田 ${preview.left.count} 株，${preview.left.count === 1 ? '桃子售价 +10' : '只留 1 株时桃子加价'}`;
+    } else if (type === 'pumpkin') {
+      const kept = neighbors(i).filter(j => preview.next[j]?.wait === 0).length;
+      $('pickHint').textContent = `南瓜旁有 ${kept} 株留田，${kept ? '售价 +' + 5 * kept : '每留 1 株加 5 金币'}`;
     } else if (current.length === 1 && (type === 'garlic' || type === 'cherry' || type === 'longan')) {
       $('pickHint').textContent = '排第一就无法复售，再点可撤回';
     }
@@ -411,7 +419,9 @@ function showHarvest(options) {
     const row = `<span class="chain${n > 7 ? ' long' : ''}">${chain}</span>`;
     const tags = [];
     if (r.resales) tags.push(`<span>复售 ${r.resales} 次 · ${r.varieties} 种</span>`);
-    if (r.steps && r.relayUsed) tags.push(`<span>接力 ${r.steps} 步</span>`);
+    if (r.steps && r.relayUsed) tags.push(`<span>接力 ${r.steps} 步${r.segments ? ' · ' + r.segments + ' 段' : ''}</span>`);
+    if (r.doubled.length) tags.push(`<span class="special">蓝莓 · 第 ${r.doubled.join('、')} 株 ×2</span>`);
+    if (preview.left.count === 1 && r.route.some(i => field[i].type === 'peach')) tags.push('<span class="special">留田 1 株 · 桃子 +10</span>');
     if (r.peak) tags.push(`<span class="special">金桔 ${r.peak} 金币/次</span>`);
     if (r.pomelos) tags.push(`<span class="special">柚子 +${r.pomelos} 次</span>`);
     if (r.dragonSales) tags.push(`<span class="special">火龙果 +${r.dragonSales} 次</span>`);
@@ -728,7 +738,7 @@ async function collect() {
     cell: plots[i], type: field[i].type, round: k, number: n + 1,
     growth: result.growth[i]?.map(j => plots[j]),
     echoes: r.echoes[n].map(from => from + (k ? result.rounds[0].route.length : 0)),
-    multiplier: r.multiplier, income: r.income[i] * r.multiplier
+    boost: r.boosts[n], multiplier: r.multiplier, income: r.income[i] * r.multiplier
   })));
 
   function settle() {

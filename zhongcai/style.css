@@ -42,9 +42,12 @@ body {
 .fruit::before {
   width: 600%;
   height: 400%;
+  background-image: url(fruits.webp);
+}
+.produce::before { background-image: url(produce.webp); }
+.fruit::before, .produce::before {
   left: var(--x);
   top: var(--y);
-  background-image: url(fruits.webp);
 }
 .sr { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
 

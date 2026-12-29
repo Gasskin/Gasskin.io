@@ -14,14 +14,14 @@ const keywords = {
   成熟: '生长天数减到 0 就能收获。收获后通常次日再次成熟，西瓜需要两天。',
   催熟: '缩短生长时间，提前成熟的蔬果当天就能收获。今天已收获过的蔬果不能催熟。',
   相邻: '两块地共用一条边就算相邻。只在角上接触不算。',
-  接力: '本轮连续两次收获的蔬果相邻且品种不同，算接力 1 步。中断后连续步数归零，总步数保留。本轮收获芒果时，全程只要换品种就能接力。',
-  复售: '按本轮已收获蔬果的售价再赚一次，半价时舍去小数。同一品种复售多次，仍算 1 种。复售不算收获，也不复制复售收入。柚子和杨梅只复制原始复售。',
+  接力: '本轮连续收获两株相邻且品种不同的蔬果，算接力 1 步。接上第 1 步就算 1 段，断开后再接另起一段，步数从 1 重新算。收获芒果的这轮只要换品种就能接力。',
+  复售: '按本轮已收获蔬果的售价再赚一次，半价时舍去小数。同一品种复售多次，仍算 1 种。复售不算收获，也不复制复售收入。额外触发的复售不能再复制。',
   留田: '成熟后没有收获，留在地里的蔬果。留田计价用田里的标价，过夜后才涨价。',
   收工奖励: '当天收获结束后额外获得的金币，不参与满篮翻倍或复售。',
   满篮: '本轮收获至少 5 株，售价与复售收入合计翻倍一次。收获的蔬果中有椰子时，凑齐 3 种蔬果也能满篮。'
 };
 
-// 按两张贴纸图的行列排列。关键词和提醒字自动着色，b 标记效果数值。
+// 按贴纸图的行列排列。关键词和提醒字自动着色，b 标记效果数值。
 const crops = {
   pepper:      {name: '辣椒', grade: 1, price: 2, skill: '下一次收获的售价 <b>×2</b>。'},
   cabbage:     {name: '白菜', grade: 1, price: 5, skill: '收获后，基础售价永久 <b>+1</b>。'},
@@ -54,10 +54,20 @@ const crops = {
   pineapple:   {name: '菠萝', grade: 5, price: 5, skill: '本轮只收获 3 株且品种各异时，最后一次收获的售价 <b>×4</b>。'},
   dragon:      {name: '火龙果', grade: 5, price: 5, skill: '本轮连续接力从第 <b>3 步</b>起，每步全价复售上一次收获的蔬果。'},
   pomegranate: {name: '石榴', grade: 4, price: 5, skill: '本轮每复售 1 种蔬果，售价 <b>+6</b>。'},
-  bayberry:    {name: '杨梅', grade: 5, price: 5, skill: '本轮复售至少 3 种蔬果时，每次复售额外触发 <b>1 次</b>。'}
+  bayberry:    {name: '杨梅', grade: 5, price: 5, skill: '本轮复售至少 3 种蔬果时，每次复售额外触发 <b>1 次</b>。'},
+
+  pea:         {name: '豌豆', grade: 2, price: 4, skill: '本轮每有 1 段接力，售价 <b>+4</b>。'},
+  blueberry:   {name: '蓝莓', grade: 3, price: 5, skill: '本轮连续接力每满 <b>3 步</b>，当次收获的售价 <b>×2</b>。'},
+  pumpkin:     {name: '南瓜', grade: 3, price: 6, wait: 1, skill: '每有 1 株相邻蔬果留田，售价 <b>+5</b>。'},
+  peach:       {name: '桃子', grade: 3, price: 4, skill: '恰好留田 1 株时，售价 <b>+10</b>。'},
+  grape:       {name: '葡萄', grade: 5, price: 5, skill: '收工奖励为留田蔬果中最高售价的 <b>2 倍</b>。'}
 };
-const fruitTypes = Object.keys(crops).slice(6);
-const grades = [1, 2, 3, 4, 5].map(g => Object.keys(crops).filter(t => crops[t].grade === g));
+const cropTypes = Object.keys(crops);
+const fruitTypes = cropTypes.slice(6, 28);
+const produceTypes = cropTypes.slice(28);
+// 候补只退出新发牌，旧存档里的手牌、植株与技能仍然有效。
+const available = cropTypes.filter(t => !['lemon', 'date', 'pomelo'].includes(t));
+const grades = [1, 2, 3, 4, 5].map(g => available.filter(t => crops[t].grade === g));
 
 function drawSeeds(order) {
   const hand = [];
@@ -122,27 +132,34 @@ function harvest(field, routes, day) {
   });
 
   const adds = field.map(() => 0);
-  let leftValue = 0, total = 0;
+  const left = {count: 0, value: 0, highest: 0};
   next.forEach((p, i) => {
     if (p?.wait !== 0) return;
-    leftValue += p.price;
-    if (p.type === 'pear') for (const j of neighbors(i)) adds[j] += 2;
+    left.count++;
+    left.value += p.price;
+    left.highest = Math.max(left.highest, p.price);
+    for (const j of neighbors(i)) {
+      if (p.type === 'pear') adds[j] += 2;
+      if (next[j]?.type === 'pumpkin') adds[j] += 5;
+    }
   });
+  let total = 0;
   for (const r of rounds) {
-    Object.assign(r, scoreRound(next, r.route, adds, leftValue));
+    Object.assign(r, scoreRound(next, r.route, adds, left));
     total += r.total;
   }
-  return {next, rounds, growth, count: picked.size, total};
+  return {next, rounds, growth, left, count: picked.size, total};
 }
 
-function scoreRound(next, route, adds, leftValue) {
+function scoreRound(next, route, adds, left) {
   const types = route.map(i => next[i].type);
   const count = route.length;
   const mango = types.includes('mango'), dragon = types.includes('dragon');
   const different = new Set(types).size;
   const pineapple = count === 3 && different === 3 && types.includes('pineapple');
   const multiplier = count >= 5 || (different >= 3 && types.includes('coconut')) ? 2 : 1;
-  const links = [], sales = [];
+  const blueberry = types.includes('blueberry');
+  const links = [], sales = [], doubled = [];
   let dragonSales = 0, relayUsed = false;
   // 先确定谁复售谁。此时没有金额，柠檬和石榴也可以成为复售目标。
   types.forEach((type, n) => {
@@ -161,6 +178,7 @@ function scoreRound(next, route, adds, leftValue) {
   });
 
   const steps = links.filter(Boolean).length;
+  const segments = types.includes('pea') ? links.filter(step => step === 1).length : 0;
   const varieties = new Set(sales.map(s => types[s.from])).size;
   const pomelos = sales.length ? types.filter(t => t === 'pomelo').length : 0;
   const berries = varieties >= 3 ? types.filter(t => t === 'bayberry').length : 0;
@@ -173,6 +191,7 @@ function scoreRound(next, route, adds, leftValue) {
   });
   const resales = sold.reduce((sum, n) => sum + n, 0);
   const corn = types.filter(t => t === 'corn').length;
+  const boosts = [];
   const prices = route.map((i, n) => {
     const p = next[i];
     let price = p.price + adds[i];
@@ -185,6 +204,8 @@ function scoreRound(next, route, adds, leftValue) {
         }
         break;
       case 'orange': if (count <= 3) price += 12; break;
+      case 'peach': if (left.count === 1) price += 10; break;
+      case 'pea': price += 4 * segments; break;
       case 'lemon': price += 3 * resales; break;
       case 'bell':
         price += 2 * steps;
@@ -192,9 +213,14 @@ function scoreRound(next, route, adds, leftValue) {
         break;
       case 'pomegranate': price += 6 * varieties; break;
     }
-    if (types[n - 1] === 'pepper') price *= 2;
-    if (pineapple && n === 2) price *= 4;
-    return price;
+    let boost = types[n - 1] === 'pepper' ? 2 : 1;
+    if (blueberry && links[n] && links[n] % 3 === 0) {
+      boost *= 2;
+      doubled.push(n + 1);
+    }
+    if (pineapple && n === 2) boost *= 4;
+    boosts.push(boost);
+    return price * boost;
   });
 
   const income = [], rewards = [];
@@ -210,7 +236,8 @@ function scoreRound(next, route, adds, leftValue) {
     if (p.type === 'melon' || p.type === 'banana') p.price = crops[p.type].price;
     if (p.type === 'plum' && sold[n]) rewards.push({type: p.type, amount: 8});
     if (p.type === 'date' && varieties) rewards.push({type: p.type, amount: 4 * varieties});
-    if (p.type === 'fig' && leftValue) rewards.push({type: p.type, amount: leftValue});
+    if (p.type === 'fig' && left.value) rewards.push({type: p.type, amount: left.value});
+    if (p.type === 'grape' && left.highest) rewards.push({type: p.type, amount: 2 * left.highest});
   });
 
   // 金桔只改复售金额，不改变原来的复售对象、品种数或成长归属。
@@ -220,6 +247,7 @@ function scoreRound(next, route, adds, leftValue) {
   }
   const subtotal = route.reduce((sum, i) => sum + income[i], 0);
   const bonus = rewards.reduce((sum, r) => sum + r.amount, 0);
-  return {income, prices, echoes, rewards, bonus, subtotal, multiplier, steps, relayUsed: relayUsed || dragonSales > 0, resales, varieties,
+  return {income, prices, boosts, echoes, rewards, bonus, subtotal, multiplier, steps, segments, doubled,
+    relayUsed: relayUsed || segments > 0 || doubled.length > 0 || dragonSales > 0, resales, varieties,
     pineapple, peak, dragonSales, pomelos, berrySales: berries * sales.length, total: subtotal * multiplier + bonus};
 }
