@@ -173,9 +173,9 @@ progress::-moz-progress-bar { background: #57922d; border-radius: 99px; }
   outline: 3px solid #fff9a6;
   background-color: #8bb83c;
 }
-.picking, .seed { touch-action: none; user-select: none; -webkit-touch-callout: none; }
-.seed { cursor: grab; }
-.seed.lifted { opacity: .55; }
+.picking, .seed, .movable { touch-action: none; user-select: none; -webkit-touch-callout: none; }
+.seed, .movable { cursor: grab; }
+.seed.lifted, .plot.lifted .crop { opacity: .55; }
 .ghost {
   position: fixed;
   left: 0;
@@ -185,7 +185,6 @@ progress::-moz-progress-bar { background: #57922d; border-radius: 99px; }
   pointer-events: none;
   z-index: 4;
 }
-.plot.target { outline: 4px solid #fff; background-color: #86b630; }
 .picking .plot:disabled:not(.marked) .crop { opacity: .68; }
 .plot {
   position: relative;
@@ -224,6 +223,8 @@ progress::-moz-progress-bar { background: #57922d; border-radius: 99px; }
 .planting .plot:empty { outline: 2px dashed #fff9be; outline-offset: -3px; }
 .planting .plot:empty::before { color: #fff; }
 .plot:enabled:is(:hover, :focus-visible) { transform: translate(-2%, -2%); outline: 3px solid #fff8a2; }
+#board .plot.moving { outline: 3px solid #fff9a6; background-color: #df9133; }
+#board .plot.target { outline: 3px solid white; background-color: #86b630; }
 .crop {
   position: absolute;
   inset: 0;
