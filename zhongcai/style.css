@@ -423,6 +423,8 @@ h2 { font-size: 1.37em; margin: .7em 0 .45em; }
 .seed small { font-size: .77em; padding: .02em .44em; color: #613611; background: #fff7dc; border-radius: 1em; box-shadow: 0 1px 2px #7a4d2147; }
 .copy { min-width: 0; }
 .desc { display: block; font-size: clamp(12px, 1.32cqi, 20px); line-height: 1.45; font-weight: 500; margin-top: .18em; text-wrap: balance; }
+.desc .phrase { display: inline-block; max-width: 100%; vertical-align: top; }
+.desc .unit { white-space: nowrap; }
 .desc .term { color: #00545e; font-weight: 700; white-space: nowrap; }
 .desc .reminder { color: #774100; font-weight: 600; white-space: nowrap; }
 .desc b { color: #9c2313; font-weight: 800; white-space: nowrap; }

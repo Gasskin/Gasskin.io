@@ -35,6 +35,8 @@ function deal() {
 
 function describe(text) {
   return text
+    .replace(/[^，]+，?/g, '<span class="phrase">$&</span>')
+    .replace(/\d+ (?:种蔬果|株玉米|次|步|晚)/g, '<span class="unit">$&</span>')
     .replace(termPattern, '<span class="term">$&</span>')
     .replace(/基础售价|售价|半价|全价/g, '<span class="reminder">$&</span>');
 }
@@ -78,6 +80,11 @@ function resume() {
     routes = data.routes || [data.route || []]; // 旧版单轮存档沿用原顺序。
     activeRound = day > daysPerOrder && data.activeRound === 1 ? 1 : 0;
     if (receipts.length !== day - 1 || garden.length !== side ** 2 || hand.length !== 3) return newGame();
+    // v0.9 的香蕉用 7 / 3 区分首收和已收，更新底价时保留首收状态。
+    for (const p of garden) {
+      if (p?.type === 'carrot' && p.price === 4) p.price = crops.carrot.price;
+      if (p?.type === 'banana' && (p.price === 7 || p.price === 3)) p.price += 1;
+    }
     ended = false;
     field = data.spot === null ? null : garden.slice();
     if (field && data.spot >= 0) field[data.spot] = plant(seed);
@@ -104,7 +111,10 @@ function popup(title, body, ok, confirm) {
 $('explain').onclick = () => {
   const sources = new Map();
   for (const type of hand) {
-    for (const word of new Set(crops[type].skill.match(termPattern))) {
+    const c = crops[type];
+    const words = new Set(c.skill.match(termPattern));
+    if (c.wait) words.add('成熟');
+    for (const word of words) {
       if (!sources.has(word)) sources.set(word, []);
       sources.get(word).push(type);
     }
@@ -272,7 +282,9 @@ function showHarvest(options) {
     } else if (type === 'lemon' && options) {
       $('pickHint').textContent = '每复售一次，柠檬都能涨价';
     } else if (type === 'plum' && options) {
-      $('pickHint').textContent = '复售李子能拿收工奖励';
+      $('pickHint').textContent = '首次复售这株李子，收工奖励 +8';
+    } else if (type === 'date' && options) {
+      $('pickHint').textContent = '每多复售一种，红枣多奖 4 金币';
     } else if (type === 'longan' && current.length < 3) {
       $('pickHint').textContent = '龙眼前面要先收两株，再点可撤回';
     } else if (current.length === 1 && (type === 'garlic' || type === 'cherry')) {
@@ -310,7 +322,7 @@ function showHarvest(options) {
     const row = `<span class="chain${n > 7 ? ' long' : ''}">${chain}</span>`;
     const tags = [];
     if (r.resales) tags.push(`<span>复售 ${r.resales} 次 · ${r.varieties} 种</span>`);
-    if (r.steps) tags.push(`<span>接力 ${r.steps} 步</span>`);
+    if (r.steps && r.relayUsed) tags.push(`<span>接力 ${r.steps} 步</span>`);
     if (r.peak) tags.push(`<span class="special">金桔 ${r.peak} 金币/次</span>`);
     if (r.pomelos) tags.push(`<span class="special">柚子 +${r.pomelos} 次</span>`);
     if (r.dragonSales) tags.push(`<span class="special">火龙果 +${r.dragonSales} 次</span>`);
