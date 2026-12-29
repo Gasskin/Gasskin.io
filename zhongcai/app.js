@@ -5,6 +5,7 @@ const goal = document.querySelector('progress');
 const finalDay = orders.length * daysPerOrder;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const saveKey = 'zhongcai:orders:v1';
+const termPattern = new RegExp(Object.keys(keywords).join('|'), 'g');
 let effects;
 let day, score, garden, hand, seed, field, routes, activeRound, preview, busy, receipts, ended;
 
@@ -33,7 +34,7 @@ function deal() {
 
 function describe(text) {
   return text
-    .replace(/收获|本轮|成熟|催熟|相邻|接力|复售|留田|收工奖励|满篮|交单日/g, '<span class="term">$&</span>')
+    .replace(termPattern, '<span class="term">$&</span>')
     .replace(/基础售价|售价|半价|全价/g, '<span class="reminder">$&</span>');
 }
 
@@ -85,14 +86,32 @@ function resume() {
 
 function popup(title, body, ok, confirm) {
   $('heading').textContent = title;
-  $('message').textContent = body;
+  $('message').replaceChildren(body);
+  dialog.querySelector('[value=cancel]').hidden = !confirm;
   dialog.querySelector('[value=ok]').textContent = ok;
   dialog.returnValue = '';
   dialog.onclose = () => {
-    if (dialog.returnValue === 'ok') confirm();
+    if (dialog.returnValue === 'ok') confirm?.();
   };
   dialog.showModal();
+  $('message').scrollTop = 0;
 }
+
+$('explain').onclick = () => {
+  const sources = new Map();
+  for (const type of hand) {
+    for (const word of new Set(crops[type].skill.match(termPattern))) {
+      if (!sources.has(word)) sources.set(word, []);
+      sources.get(word).push(type);
+    }
+  }
+  const list = document.createElement('dl');
+  list.className = 'keywords';
+  list.innerHTML = [...sources].map(([word, types]) => `
+    <dt><strong>${word}</strong>${types.map(t => `<span>${icon(t)}${crops[t].name}</span>`).join('')}</dt>
+    <dd>${keywords[word]}</dd>`).join('');
+  popup('关键词说明', list, '知道了');
+};
 
 $('restart').onclick = () => popup('重新开局？', '将清空本局进度，回到第 1 天。', '重新开始', newGame);
 
@@ -182,12 +201,13 @@ function render() {
       gap > 0 ? `今天交单，按此顺序还差 ${gap} 金币` : '本单已达标，点「下一天」交单';
   }
   $('choices').hidden = !!field;
+  $('explain').hidden = !!field;
   $('summary').hidden = !field;
   save();
   if (!field) {
     const full = garden.every(Boolean);
     $('prompt').textContent = seed ? (full ? `选一株换成${crops[seed].name}` : `点一块地种下${crops[seed].name}`) :
-      full ? '地已种满，可以换种或跳过' : '点选或拖动菜苗';
+      full ? '地已种满，可以换种或跳过' : '';
     for (const card of $('choices').children) card.setAttribute('aria-pressed', card.dataset.type === seed);
     if (!garden.some(Boolean)) {
       $('actions').innerHTML = seed ? '<p>再点一次卡片可取消选择</p>' : '<p>选好菜苗后，点一块地种下</p>';

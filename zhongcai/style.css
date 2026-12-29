@@ -353,6 +353,24 @@ ol { list-style: none; padding: 0; gap: 3px; }
 li { flex: 1; justify-content: center; font-size: 1.24em; padding: .36em 0; font-weight: 800; border-radius: 1em; box-shadow: var(--lift); }
 li[aria-current], .primary, #note { background-color: var(--leaf); color: white; border-color: var(--leaf); box-shadow: var(--green-lift); }
 h2 { font-size: 1.37em; margin: .7em 0 .45em; }
+.prompt-row { display: flex; align-items: center; gap: .65em; }
+#prompt { flex: 1; }
+#explain {
+  display: flex;
+  align-items: center;
+  gap: .35em;
+  min-height: 32px;
+  margin: .8em 0;
+  padding: .26em .85em .26em .6em;
+  font-size: clamp(14px, 1.35cqi, 18px);
+  color: var(--leaf);
+  background-color: #f1f9d8;
+  border-color: #91b665;
+  border-radius: 2em;
+  box-shadow: inset 0 2px 1px #fff, 0 2px #82a452, 0 4px 4px #773d1726;
+}
+#explain svg { width: 1.35em; }
+#explain:not([hidden]) + #prompt { font-size: 1em; margin: 0; }
 #choices { flex: 1; display: grid; gap: max(10px, 1.04cqi); grid-auto-rows: 1fr; }
 /* 只在选择卡上叠彩色卡纸。选中时另加勾和外轮廓，保留原底色。 */
 .seed[data-grade="1"] { --stock: #fffefa; --edge: #c0b6a1; }
@@ -469,6 +487,16 @@ dialog::backdrop { background: #1a331f80; }
 dialog h2 { margin-top: 0; }
 dialog[open] { display: flex; flex-direction: column; }
 #message { overflow-y: auto; overscroll-behavior: contain; }
+dialog:has(.keywords) { padding: clamp(12px, 4vw, 22px); }
+dialog:has(.keywords) h2 { text-align: center; color: var(--leaf); font-size: 1.24em; }
+dialog:has(.keywords) .primary { min-width: 8em; }
+.keywords { margin: 0; font-size: clamp(14px, 3.7vw, 16px); line-height: 1.55; }
+.keywords dt { display: flex; flex-wrap: wrap; align-items: center; gap: .25em .55em; }
+.keywords dt:not(:first-child) { border-top: 1px dashed #d6b377; padding-top: .68em; margin-top: .68em; }
+.keywords strong { margin-right: auto; color: #00545e; background: #dff2df; border-radius: .55em; padding: .06em .52em; font-size: 1.08em; }
+.keywords dt > span { display: flex; align-items: center; gap: .2em; font-size: .86em; color: #714523; font-weight: 650; }
+.keywords .veg { width: 1.8em; }
+.keywords dd { margin: .3em 0 0; text-wrap: pretty; }
 @container (max-width: 930px) {
   header { margin-bottom: 25px; }
   #note { margin-top: 23px; }
@@ -508,6 +536,7 @@ dialog[open] { display: flex; flex-direction: column; }
   .panel { margin: 0; width: 93%; padding: 10px; border-radius: 15px; }
   li { font-size: 13px; padding: 3px; }
   h2 { font-size: 16px; margin: 8px 0; }
+  #explain { margin: 6px 0 8px; }
   #choices { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
   .seed { display: flex; flex-direction: column; gap: 1px; text-align: center; padding: 5px 5px 8px; font-size: 14px; border-radius: 12px; }
   .seed::before { inset: 3px; border-radius: 9px; border-width: 1px; }
@@ -543,6 +572,7 @@ dialog[open] { display: flex; flex-direction: column; }
   .order { padding-block: 5px; }
   .panel { padding: 7px 8px; }
   h2 { margin: 5px 0; }
+  #explain { margin: 4px 0 6px; }
   #actions { margin-top: 8px; gap: 7px; }
   #actions button { padding: .36em .2em; }
   .seed .veg { width: 42px; }
