@@ -209,13 +209,14 @@ progress::-moz-progress-bar { background: var(--fill); border-radius: 99px; }
 }
 .picking .plot:disabled:not(.marked) .crop { opacity: .68; }
 .plot {
+  --soil: #ca743e;
   position: relative;
   min-width: 0;
   min-height: 0;
   padding: 0;
   border: 0;
   border-radius: 12%;
-  background-color: #ca743e;
+  background-color: var(--soil);
   box-shadow: inset 2px 2px 2px #ffd593aa, inset -2px -2px 2px #75250855,
     .26em .26em #99491f, .4em .4em #743716, .56em .56em .32em #4f2c0eb3;
   font-size: 1.9cqi;
@@ -310,6 +311,16 @@ progress::-moz-progress-bar { background: var(--fill); border-radius: 99px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   progress::-webkit-progress-value { transition: width .2s ease-out; }
+  .settling .plot.pop {
+    outline-color: transparent;
+    background-color: var(--soil);
+    transition: outline-color .33s, background-color .36s;
+  }
+  .settling .prompt-row, .settling #summary > *, .settling + #note, .fade-board #board {
+    opacity: 0;
+    transition: opacity .26s .15s ease-in;
+  }
+  .settling #actions { opacity: .58; transition: opacity .26s .15s; }
   .plot .veg { transition: transform .25s; }
   .plot.moving .veg { translate: 0 -9%; filter: drop-shadow(0 .72em .29em #461f0b91); }
   .planted-now .crop::after {

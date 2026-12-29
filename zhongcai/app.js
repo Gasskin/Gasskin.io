@@ -668,6 +668,7 @@ async function collect() {
     if (!busy || preview !== result) return;
     clearTimeout(timeout);
     stop?.();
+    game.classList.remove('settling', 'fade-board');
     $('payout').hidden = true;
     finish(result, paid);
   }
@@ -683,6 +684,40 @@ async function collect() {
     echoes: r.echoes[n].map(from => from + (k ? result.rounds[0].route.length : 0)),
     multiplier: r.multiplier, income: r.income[i] * r.multiplier
   })));
+
+  function settle() {
+    if (reduceMotion.matches) return done();
+    // 彩纸落完便停画布。再留一拍给总额，淡出期间仍能一键跳过。
+    stop();
+    const order = orders[orderIndex()], next = orders[orderIndex() + 1];
+    const fadeBoard = day % daysPerOrder === 0 && (!next || score + result.total < goal.max ||
+      next.cols !== order.cols || next.rows !== order.rows);
+    game.classList.add('settling');
+    if (fadeBoard) game.classList.add('fade-board');
+    const fade = $('payout').animate({
+      opacity: [1, 0], transform: ['translateY(0)', 'translateY(-.52em)']
+    }, {duration: 280, delay: 160, easing: 'ease-in', fill: 'forwards'});
+    stop = () => fade.cancel();
+    fade.onfinish = () => {
+      if (preview !== result || !busy) return;
+      done();
+      if (fadeBoard) board.animate({opacity: [0, 1]}, 340);
+      $('note').animate({opacity: [0, 1]}, 260);
+      if (ended) {
+        $('summary').animate({opacity: [0, 1]}, 300);
+        return;
+      }
+      // 从后排到前排，只让刚收过的蔬果重新长出。留田的蔬果保持原位。
+      for (const {cell} of steps) {
+        const i = Number(cell.dataset.cell);
+        const row = Math.floor(i / side) + i % side;
+        cell.querySelector('.crop').animate({
+          opacity: [0, 1, 1], scale: [.64, 1.04, 1], translate: ['0 14%', '0 -2%', '0 0']
+        }, {duration: 340, delay: row * 32, easing: 'ease-out', fill: 'backwards'});
+      }
+    };
+  }
+
   try {
     stop = fx.play(steps, {
       pick(n) {
@@ -710,7 +745,7 @@ async function collect() {
         $('payout').textContent = `+${result.total} 金币`;
         $('payout').hidden = false;
       },
-      done
+      done: settle
     });
   } catch (error) {
     console.warn('跳过收菜动画', error);
@@ -722,7 +757,7 @@ function finish(result, paid = false) {
   score += result.total;
   garden = result.next;
   receipts.push({count: result.count, total: result.total});
-  if (result.total) bounce($('score'), 1.4);
+  if (result.total && !paid) bounce($('score'), 1.4);
   busy = false;
   board.inert = false;
   $('summary').inert = false;
