@@ -679,11 +679,11 @@ function endDrag(event) {
   else movePlant(Number(source.dataset.cell), i, true);
 }
 
-for (const host of [$('choices'), board, shovel.parentElement]) {
+for (const host of [$('choices'), board.parentElement]) {
   host.onpointerdown = event => {
     const source = event.target.closest('.seed, .plot, #shovel');
     if (!source || source.disabled || !event.isPrimary || event.button !== 0 || busy || drag?.active) return;
-    if (host === board && (digging || (!field && !garden[source.dataset.cell]))) return;
+    if (source.classList.contains('plot') && (digging || (!field && !garden[source.dataset.cell]))) return;
     source.setPointerCapture(event.pointerId);
     drag = {host, source, type: source.dataset.type, id: event.pointerId, x: event.clientX, y: event.clientY};
   };

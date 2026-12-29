@@ -105,6 +105,19 @@
             <path d="M0-7V8" stroke="#693c22" stroke-width="7" stroke-linecap="round"/>
           </g>
         </svg>
+        <button id="shovel" type="button" aria-pressed="false" aria-label="铲除蔬果" hidden>
+          <svg viewBox="-2 -2 40 40" aria-hidden="true" stroke="#663818" stroke-width="1.8" stroke-linejoin="round">
+            <g transform="rotate(43 18 18)">
+              <path d="M11 1H25V5Q25 10 20.3 11.6V18L27.5 19V25Q27 32 18 35Q9 32 8.5 25V19L15.7 18V11.6Q11 10 11 5Z" fill="#fff9e7" stroke="#fff9e7" stroke-width="5"/>
+              <rect x="15.7" y="7" width="4.6" height="16" rx="2" fill="#eda145"/>
+              <path fill="#fc8343" fill-rule="evenodd" d="M11 1h14v4a7 7 0 0 1-14 0ZM14 4v1a4 4 0 0 0 8 0V4Z"/>
+              <path d="M8.5 19Q18 16 27.5 19V25Q27 32 18 35Q9 32 8.5 25Z" fill="#b3d7de"/>
+              <path d="M18 18.4Q23 18.5 26.5 19.7V25Q26 31 18 34Z" stroke="none" fill="#6696a9"/>
+              <path d="M16 16H20V23Q18 26 16 23Z" fill="#ffce62"/>
+              <path d="M11.5 22Q10.9 27 15 29" stroke="#fff" fill="none" stroke-linecap="round"/>
+            </g>
+          </svg>
+        </button>
         <p id="pickHint" hidden></p>
         <div id="board"></div>
         <output id="payout" hidden></output>
@@ -136,18 +149,6 @@
             </svg>说明
           </button>
           <h2 id="prompt" aria-live="polite"></h2>
-          <button id="shovel" type="button" aria-pressed="false" aria-label="铲除蔬果" hidden>
-            <svg viewBox="0 0 36 36" aria-hidden="true" stroke="#663818" stroke-width="1.8" stroke-linejoin="round">
-              <g transform="rotate(43 18 18)">
-                <rect x="15.7" y="7" width="4.6" height="16" rx="2" fill="#eda145"/>
-                <path fill="#fc8343" fill-rule="evenodd" d="M11 1h14v4a7 7 0 0 1-14 0ZM14 4v1a4 4 0 0 0 8 0V4Z"/>
-                <path d="M8.5 19Q18 16 27.5 19V25Q27 32 18 35Q9 32 8.5 25Z" fill="#b3d7de"/>
-                <path d="M18 18.4Q23 18.5 26.5 19.7V25Q26 31 18 34Z" stroke="none" fill="#6696a9"/>
-                <path d="M16 16H20V23Q18 26 16 23Z" fill="#ffce62"/>
-                <path d="M11.5 22Q10.9 27 15 29" stroke="#fff" fill="none" stroke-linecap="round"/>
-              </g>
-            </svg><span>铲除</span>
-          </button>
         </div>
         <div id="choices"></div>
         <div id="summary" hidden></div>

@@ -154,6 +154,25 @@ progress::-moz-progress-bar { background: var(--fill); border-radius: 99px; }
   aspect-ratio: 6 / 5;
   position: relative;
 }
+#shovel {
+  position: absolute;
+  top: 1%;
+  left: 1%;
+  width: clamp(44px, 10cqi, 68px);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: none;
+}
+#shovel svg { display: block; width: 100%; filter: drop-shadow(0 3px 2px #60350973); }
+#shovel:disabled { opacity: .6; filter: saturate(.5); }
+#shovel[aria-pressed=true] {
+  cursor: pointer;
+  background-color: #ffde72;
+  box-shadow: 0 0 0 2px #fff9e7, 0 2px 7px #b45d0d99;
+}
+#shovel[aria-pressed=true] svg { rotate: -18deg; }
 /* Orthographic projection. Undo it on the plants to keep them upright. */
 #board {
   position: absolute;
@@ -427,7 +446,7 @@ li[aria-current], .primary { background-image: linear-gradient(#ffffff20, transp
 h2 { font-size: 1.37em; margin: .7em 0 .45em; }
 .prompt-row { display: flex; align-items: center; gap: .65em; }
 #prompt { flex: 1; }
-#explain, #shovel {
+#explain {
   display: flex;
   align-items: center;
   gap: .35em;
@@ -443,26 +462,12 @@ h2 { font-size: 1.37em; margin: .7em 0 .45em; }
 }
 #explain svg { width: 1.35em; }
 #explain:not([hidden]) + #prompt { font-size: 1em; margin: 0; }
-#shovel {
-  color: #783816;
-  background-color: #ffe2a3;
-  border-color: #d69646;
-  box-shadow: inset 0 2px 1px #fff8df, 0 2px #bd7736, 0 4px 4px #773d1726;
-  margin-block: 0;
-  padding-block: .16em;
-}
-#shovel svg { width: 1.66em; filter: drop-shadow(0 1px 0 #fff6d3); }
-#shovel:disabled { opacity: .6; filter: saturate(.5); }
-#shovel[aria-pressed=true], dialog:has(.uproot) .primary {
+dialog:has(.uproot) .primary {
   color: white;
   background-color: #a83d1d;
   border-color: #802d13;
   box-shadow: inset 0 1px 1px #ffdfb78c, 0 2px #782d14, 0 4px 5px #773d1745;
 }
-#shovel[aria-pressed=true] { outline: 2px solid #ffbf50; outline-offset: 2px; cursor: pointer; }
-#shovel[aria-pressed=true] svg { rotate: -18deg; filter: drop-shadow(0 0 1px #fff5d3) drop-shadow(0 1px 0 #fff5d3); }
-.game:has(.seed[aria-pressed=true]) #shovel { padding-inline: .42em; }
-.game:has(.seed[aria-pressed=true]) #shovel span { display: none; }
 #choices { flex: 1; display: grid; gap: max(10px, 1.04cqi); grid-auto-rows: 1fr; }
 /* 选苗与悬浮查看共用卡纸，田里的贴纸始终保持原色。 */
 .crop-card[data-grade="1"] { --stock: #fffefa; --edge: #c0b6a1; }
@@ -762,6 +767,7 @@ dialog:has(.mixer) { width: min(92%, 380px); }
 }
 @media (max-width: 700px) and (max-height: 650px) {
   .field { width: min(100%, clamp(248px, 100svh - 320px, 280px)); }
+  #shovel { left: -2%; }
   .panel ol { display: none; }
   .game { gap: 10px; }
   .basket .combo { gap: 2px; font-size: 11px; }
