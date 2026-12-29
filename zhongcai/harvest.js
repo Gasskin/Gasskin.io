@@ -32,6 +32,12 @@ const coin = new GraphicsContext()
   .circle(0, -1, 7).fill(0xff9d21).stroke({color: 0xffec69, width: 1.5})
   .star(0, -1, 5, 6, 3.4).fill(0xfff599);
 const paper = [0xffda47, 0xfff9cd, 0xff8a42, 0x95da47];
+const sparkle = new GraphicsContext().star(0, 0, 4, 11, 3.5).fill(0xffffff);
+const scrap = new GraphicsContext().roundRect(-3, -6, 6, 12, 2).fill(0xffffff);
+const light = new GraphicsContext()
+  .star(0, 0, 12, 60, 31).fill({color: 0xffffff, alpha: .46})
+  .star(0, 0, 12, 48, 23, Math.PI / 12).fill({color: 0xffffff, alpha: .75})
+  .circle(0, 0, 33).stroke({color: 0xffffff, width: 2});
 
 function sticker(type) {
   const sprite = new Sprite(textures[type]);
@@ -95,19 +101,29 @@ export function play(steps, events) {
     const count = finale ? 30 : 11;
     for (let j = 0; j < count; j++) {
       const angle = j * 2.4;
-      const piece = new Graphics();
-      piece.rotation = angle;
-      if (j % 3) piece.roundRect(-3, -6, 6, 12, 2);
-      else piece.star(0, 0, 4, 10, 3);
-      piece.fill(colors[j % colors.length]).stroke({color: 0xfff9dc, width: 1.5});
+      const piece = new Graphics(j % 3 ? scrap : sparkle);
+      piece.tint = colors[j % colors.length];
       animate(piece, start, finale ? 740 : 485, (o, t) => {
         const r = size * (finale ? 3.3 : 1.12);
         const d = (1 - (1 - t) ** 2) * r * (.62 + .19 * (j % 3));
         o.position.set(pos.x + Math.cos(angle) * d,
           pos.y + Math.sin(angle) * d * .62 + r * (t * t - t * 1.24));
-        o.scale.set(Math.max(.58, size / 74) * (1 - t ** 3));
+        o.rotation = angle + t * (j % 2 ? 5 : -5);
+        const s = Math.max(.62, size / 68) * (1 - t ** 3);
+        o.scale.set(j % 3 ? s * Math.cos(angle + t * 8) : s, s);
       });
     }
+  }
+
+  function flash(pos, start, color, finale = false) {
+    const rays = new Graphics(light);
+    rays.tint = color;
+    animate(rays, start, finale ? 740 : 420, (o, t) => {
+      o.position.set(pos.x, pos.y - (finale ? 0 : size * .45));
+      o.rotation = t * .44;
+      o.scale.set((finale ? center.width / 164 : size / 64) * (1 - (1 - t) ** 4));
+      o.alpha = 1 - t ** 1.6;
+    });
   }
 
   // 沿弧线传递技能。复售用被复售蔬果的半透明贴纸，催熟用绿叶。
@@ -119,10 +135,11 @@ export function play(steps, events) {
         from.y + dy * t - size * .55 * (1 - t) - Math.min(size, Math.abs(dx) * .42) * bend);
     };
     for (let k = 1; k <= 7; k++) {
-      const spark = new Graphics().star(0, 0, 4, 12 - k, 5 - k * .4).fill(color);
+      const spark = new Graphics(sparkle);
+      spark.tint = color;
       animate(spark, start + k * 19, duration, (o, t) => {
         arc(o, t);
-        o.scale.set(Math.min(1, size / 60));
+        o.scale.set(Math.min(1, size / 60) * (12 - k) / 11);
         o.alpha = (1 - t ** 4) * (1 - k * .09);
       });
     }
@@ -146,6 +163,17 @@ export function play(steps, events) {
         o.position.set(pos.x + (wallet.x - pos.x) * u + spread * size * hop,
           pos.y + (wallet.y - pos.y) * u - size * ((1 + j % 3 * .28) * hop + .5 * (1 - u)));
         o.scale.set(Math.max(.64, size / 75) * (.65 + .45 * hop));
+      });
+    }
+    for (let j = 0; j < 3; j++) {
+      const glint = new Graphics(sparkle);
+      glint.tint = j === 1 ? 0xffbd26 : 0xffe769;
+      animate(glint, start + 605 + j * 48, 260, (o, t) => {
+        const angle = j * 2.1 - .8;
+        const r = wallet.width * (.4 + t);
+        o.position.set(wallet.x + Math.cos(angle) * r, wallet.y + Math.sin(angle) * r);
+        o.scale.set(Math.sin(Math.PI * t) * wallet.width / 25);
+        o.rotation = t;
       });
     }
   }
@@ -176,6 +204,7 @@ export function play(steps, events) {
       o.scale.set(s * (1 - .1 * press));
     });
     if (boosted || echo) {
+      flash(pos, start + 96, boosted ? 0xffdb61 : 0xefbdff);
       label(pos, start, boosted && echo ? '×2 复售' : boosted ? '×2' : '复售', boosted ? 0xffcc51 : 0xe7caff, 1);
     }
     burst(pos, start + 170, type === 'melon' ? [0xf4523f, 0xb8e74a, 0xffffff, 0x4aaa4c] : paper);
@@ -209,7 +238,8 @@ export function play(steps, events) {
     }
   });
   cues.push({time: start + 1150, run: events.payout});
-  if (steps.at(-1).multiplier > 1) label(center, start + 1100, '丰收 ×2', 0xffe66d, .65);
+  if (steps.at(-1).multiplier > 1) label(center, start + 1100, '丰收 ×2', 0xffe66d, .92);
+  flash(center, start + 1150, 0xffec8b, true);
   burst(center, start + 1150, paper, true);
   cues.sort((a, b) => a.time - b.time);
   const began = performance.now();

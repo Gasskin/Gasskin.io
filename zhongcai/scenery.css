@@ -1,3 +1,12 @@
+body { position: relative; }
+body::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 24% 18%, #fff9b54d, transparent 52%),
+    radial-gradient(ellipse at 44% 44%, transparent 52%, #40762238 100%);
+}
 /* 远景只占顶部一小条，横向留出摆动余量。 */
 .hedge, .scenery {
   position: absolute;
@@ -23,6 +32,21 @@
 }
 .scenery { height: 100%; filter: drop-shadow(0 5px 3px #3e331456); }
 .drift { display: none; }
+.butterfly { transform: translate(1168px, 1011px) rotate(24deg); }
+.cutout {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  width: max(7px, 1.55cqi);
+  aspect-ratio: .64;
+  border-radius: 80% 3%;
+  box-shadow: inset 1px 1px #fff8, 0 2px 2px #70380059;
+}
+.cutout:nth-of-type(3n) {
+  width: max(11px, 2.6cqi);
+  aspect-ratio: 1;
+  clip-path: polygon(50% 0, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0 50%, 37% 37%);
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .hedge::before { animation: breeze 6s ease-in-out infinite alternate; }
@@ -30,6 +54,17 @@
   @keyframes breeze {
     from { transform: translateX(-.5%) scale(1.01); }
     to { transform: translateX(.5%) scale(1.025); }
+  }
+  .butterfly { animation: wander 12s ease-in-out infinite; }
+  .wings { animation: flutter .34s ease-in-out infinite alternate; }
+  @keyframes flutter { to { transform: scaleX(.28); } }
+  @keyframes wander {
+    0%, 100% { transform: translate(1168px, 1011px) rotate(24deg); }
+    16% { transform: translate(1260px, 941px) rotate(8deg); }
+    30% { transform: translate(1264px, 995px) rotate(-21deg); }
+    54% { transform: translate(1110px, 965px) rotate(-38deg); }
+    66%, 78% { transform: translate(1074px, 1029px) rotate(-8deg); }
+    92% { transform: translate(1125px, 948px) rotate(32deg); }
   }
   .crown { animation: rustle 6s ease-in-out infinite; }
   @keyframes rustle {

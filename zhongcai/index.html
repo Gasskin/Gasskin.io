@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="scenery.css">
   <script defer src="crops.js"></script>
   <script defer src="app.js"></script>
+  <script defer src="sound.js"></script>
 </head>
 <body>
   <div class="hedge" aria-hidden="true"></div>
@@ -15,8 +16,15 @@
     <header>
       <h1>
         <span class="veg cabbage" aria-hidden="true"></span>
-        <svg viewBox="0 0 460 140"><text x="18" y="106">疯狂菜园</text></svg>
+        <img src="title.webp" alt="疯狂菜园">
       </h1>
+      <button id="sound" type="button" aria-haspopup="dialog" aria-label="声音设置" title="声音设置" hidden>
+        <svg viewBox="0 0 28 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 10h5l6-5v18l-6-5H3z" fill="#a8d96c"/>
+          <path class="waves" d="M18 9q5 5 0 10m4-14q9 9 0 18"/>
+          <path class="silence" d="m19 11 6 6m0-6-6 6"/>
+        </svg>
+      </button>
       <button id="restart">重开</button>
       <div class="order">
         <div class="calendar"><b id="day"></b><span id="due"></span></div>
@@ -56,6 +64,10 @@
             <clipPath id="leafCut"><ellipse cx="474" cy="1046" rx="49" ry="25" transform="rotate(-34 474 1046)"/></clipPath>
             <g id="leaf" transform="translate(-474 -1046)"><use href="#farm" clip-path="url(#leafCut)"/></g>
             <g id="sprig"><use href="#leaf" x="32" y="-18"/></g>
+            <g id="wing">
+              <path d="M0 6Q-11 28-21 15Q-27 6-16 2Q-31-3-24-18Q-14-29 0-5Z" fill="#ffa82e" stroke="#fff9cc" stroke-width="4" stroke-linejoin="round"/>
+              <path d="M-2 5Q-9 17-15 10Q-19 6-11 5L-2 2M-3-3Q-25-8-18-15Q-12-19-3-3" fill="#f26937"/>
+            </g>
 
             <!-- 直接复用原画里两种朝向的整只小鸡。 -->
             <clipPath id="backChick"><path d="M804 25H897V103L876 118V130H804Z"/></clipPath>
@@ -88,13 +100,33 @@
           <g class="cheer" transform="translate(98 42)" style="--delay:.12s"><use class="bird" href="#farm" clip-path="url(#frontChick)" style="animation-delay:-.52s"/></g>
           <g transform="translate(160 341)"><use href="#leaf" class="drift"/></g>
           <g transform="translate(1264 315)"><use href="#leaf" class="drift" style="animation-delay:-5.6s"/></g>
+          <g class="butterfly">
+            <g class="wings"><use href="#wing"/><use href="#wing" transform="scale(-1 1)"/></g>
+            <path d="M0-7V8" stroke="#693c22" stroke-width="7" stroke-linecap="round"/>
+          </g>
         </svg>
         <p id="pickHint" hidden></p>
         <div id="board"></div>
         <output id="payout" hidden></output>
       </section>
       <section class="panel" aria-label="今日行动">
-        <ol><li>种菜</li><li>收菜</li></ol>
+        <ol>
+          <li>
+            <svg viewBox="0 0 32 30" aria-hidden="true">
+              <path d="M16 25Q14 4 29 4Q31 18 17 18M16 20Q1 21 3 8Q16 6 16 20" fill="#a9de51"/>
+              <path d="M16 25Q15 15 24 9M16 21 8 13" fill="none" stroke="#488120" stroke-linecap="round"/>
+              <path d="M5 27Q16 16 27 27Z" fill="#cd793f"/>
+            </svg>种菜
+          </li>
+          <li>
+            <svg viewBox="0 0 32 30" aria-hidden="true">
+              <path d="M7 16Q16-9 25 16" fill="none" stroke="#e48f31" stroke-width="3"/>
+              <path d="M5 14H27L24 25Q16 28 8 25Z" fill="#ffb441"/>
+              <path d="M12 17 13 24M19 24 20 17" stroke="#c47829"/>
+              <rect x="3" y="12" width="26" height="5" rx="2.5" fill="#ffe388"/>
+            </svg>收菜
+          </li>
+        </ol>
         <div class="prompt-row">
           <button id="explain" type="button" aria-haspopup="dialog" title="查看这三种蔬果的关键词" hidden>
             <svg viewBox="0 0 28 24" aria-hidden="true" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">

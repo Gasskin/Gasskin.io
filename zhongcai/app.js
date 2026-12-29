@@ -7,6 +7,7 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const saveKey = 'zhongcai:orders:v1';
 const termPattern = new RegExp(Object.keys(keywords).join('|'), 'g');
 let effects;
+let playSound = () => {}; // 音频不可用时仍可照常种菜和结算。
 let day, score, targets, garden, hand, seed, field, routes, activeRound, preview, busy, receipts, ended;
 let moveFrom = null;
 
@@ -196,6 +197,7 @@ function showField() {
 function displayScore(value) {
   $('score').textContent = value;
   $('gap').textContent = value >= goal.max ? '订单已达成' : `还差 ${goal.max - value} 金币`;
+  goal.parentElement.classList.toggle('met', value >= goal.max);
   goal.value = value;
 }
 
@@ -252,7 +254,7 @@ function render() {
     }
     const action = seed ? '再点卡片取消' : moving ? '再点原地取消' : '点选或拖动蔬果换位';
     $('actions').innerHTML = `<p>${action}</p><button id="skip">跳过种植</button>`;
-    $('skip').onclick = () => { seed = moveFrom = null; field = garden; render(); };
+    $('skip').onclick = () => { seed = moveFrom = null; field = garden; render(); playSound('deal'); };
     return;
   }
 
@@ -372,11 +374,43 @@ $('summary').onchange = event => {
   if (!field || busy || event.target.name !== 'round') return;
   activeRound = Number(event.target.value);
   render();
+  playSound('card', activeRound ? 1.08 : 1);
   $('summary').querySelector(':checked').focus({preventScroll: true});
 };
 
 function bounce(el, from) {
   if (!reduceMotion.matches) el.animate({scale: [from, 1.16, .96, 1]}, {duration: 340, easing: 'ease-out'});
+}
+
+// 落苗时从地里扬起几片叶子，交单时从田地两侧撒出彩纸。都不启动收菜画布。
+function scatter(cell) {
+  if (reduceMotion.matches) return;
+  const area = board.parentElement;
+  const land = area.getBoundingClientRect();
+  const box = cell?.getBoundingClientRect();
+  const reach = cell ? box.width * .64 : land.width * .62;
+  const colors = cell ? ['#86c538', '#ffe263', '#bef165'] : ['#ffcf34', '#f87c48', '#a1de4d', '#fff2ac', '#58bcb3'];
+  for (let i = 0; i < (cell ? 8 : 32); i++) {
+    const bit = document.createElement('i');
+    bit.className = 'cutout';
+    bit.setAttribute('aria-hidden', 'true');
+    const side = i % 2 ? -1 : 1;
+    const x = cell ? box.left - land.left + box.width / 2 : land.width * (.5 - side * .39);
+    const y = cell ? box.top - land.top + box.height / 2 : land.height * .68;
+    bit.style.left = x + 'px';
+    bit.style.top = y + 'px';
+    bit.style.backgroundColor = colors[i % colors.length];
+    const dx = side * reach * (.2 + (i * .37) % .7);
+    const h = reach * (.3 + (i * .23) % .61);
+    area.append(bit);
+    bit.animate(Array.from({length: 9}, (_, j) => {
+      const t = j / 8;
+      return {
+        translate: `${dx * t}px ${h * t * (4 * t - 3.7)}px`,
+        rotate: side * 360 * t + 'deg', scale: Math.min(1, 6 * t, 4 * (1 - t))
+      };
+    }), {duration: (cell ? 410 : 980) + i % 5 * 38, delay: i % 4 * 28, fill: 'backwards'}).onfinish = () => bit.remove();
+  }
 }
 
 function place(i, type) {
@@ -389,20 +423,35 @@ function place(i, type) {
     render();
     plots[i].classList.add('planted-now');
     bounce(plots[i].querySelector('.veg'), .12);
+    scatter(plots[i]);
+    playSound('plant');
   };
   if (garden[i]) {
     popup(`换掉这株${crops[garden[i].type].name}？`, `这株现在值 ${garden[i].price} 金币。改种${crops[type].name}后，原来这株会被移除，拿不到卖菜的钱。`, '换种', apply);
   } else apply();
 }
 
-function movePlant(from, to) {
+function movePlant(from, to, dragged = false) {
   if (field || busy || ended || !garden[from] || plots[to].hidden) return;
   moveFrom = null;
   [garden[from], garden[to]] = [garden[to], garden[from]];
   render();
   if (from === to) return;
-  bounce(plots[to].querySelector('.veg'), .7);
-  if (garden[from]) bounce(plots[from].querySelector('.veg'), .7);
+  playSound('move');
+  if (reduceMotion.matches) return;
+  const a = plots[from].getBoundingClientRect(), b = plots[to].getBoundingClientRect();
+  // 两株沿错开的弧线互换。拖动时第一株已经跟着手指到了目标格。
+  function hop(i, dx, dy) {
+    const duration = 310;
+    plots[i].animate({zIndex: [2, 2]}, duration);
+    plots[i].querySelector('.veg').animate({
+      translate: [`${dx}px ${dy}px`, `${dx / 2 - dy * .17}px ${dy / 2 + dx * .17 - a.height * .38}px`, '0 0'],
+      scale: [1, 1.13, 1], pointerEvents: ['none', 'none']
+    }, {duration, easing: 'ease-out'});
+  }
+  if (dragged) bounce(plots[to].querySelector('.veg'), .7);
+  else hop(to, a.left - b.left, a.top - b.top);
+  if (garden[from]) hop(from, b.left - a.left, b.top - a.top);
 }
 
 function pickCell(i, tap = false) {
@@ -415,6 +464,11 @@ function pickCell(i, tap = false) {
   else route.push(i);
   routes[activeRound] = route;
   render();
+  if (n >= 0) playSound('tap');
+  else if (preview.rounds[activeRound].multiplier > before.rounds[activeRound].multiplier) {
+    playSound('basket');
+    bounce($('summary').querySelector('.basket:has(:checked) em, .total'), .65);
+  } else playSound('pick', 1 + (route.length - 1) * .055);
   if (n >= 0 && before.count - preview.count > 1) {
     $('pickHint').hidden = false;
     $('pickHint').textContent = `取消催熟后，已移除 ${before.count - preview.count - 1} 株未成熟的蔬果`;
@@ -433,6 +487,7 @@ $('choices').onclick = event => {
   moveFrom = null;
   seed = seed === card.dataset.type ? null : card.dataset.type;
   render();
+  playSound(seed ? 'card' : 'tap');
 };
 
 board.onclick = event => {
@@ -446,6 +501,7 @@ board.onclick = event => {
   else if (garden[i]) {
     moveFrom = i;
     render();
+    playSound('tap');
   }
 };
 
@@ -503,7 +559,7 @@ function endDrag(event) {
   const i = Number(cell.dataset.cell);
   if (type) place(i, type);
   else if (field) pickCell(i);
-  else movePlant(Number(source.dataset.cell), i);
+  else movePlant(Number(source.dataset.cell), i, true);
 }
 
 for (const host of [$('choices'), board]) {
@@ -535,7 +591,7 @@ async function collect() {
   $('prompt').textContent = '正在收菜…';
 
   const result = preview;
-  let stop, balance = score;
+  let stop, balance = score, paid = false;
   // 即使模块加载超时、绘制中断或玩家连续跳过，也只交付这一次的预览结果。
   const timeout = setTimeout(done, 9000);
   function done() {
@@ -543,7 +599,7 @@ async function collect() {
     clearTimeout(timeout);
     stop?.();
     $('payout').hidden = true;
-    finish(result);
+    finish(result, paid);
   }
   $('collect').onclick = done;
   const fx = await effects;
@@ -560,7 +616,8 @@ async function collect() {
   try {
     stop = fx.play(steps, {
       pick(n) {
-        const {round, number} = steps[n];
+        const {round, number, echoes} = steps[n];
+        playSound(echoes.length ? 'echo' : 'pull', 1 + (number - 1) * .035);
         if (number === 1 && radios.length) radios[round].checked = true;
         const label = routes.length > 1 ? `第 ${round + 1} 轮` : '正在收菜';
         $('prompt').textContent = `${label} · ${number} / ${routes[round].length}`;
@@ -571,8 +628,11 @@ async function collect() {
         balance += steps[n].income;
         displayScore(balance);
         bounce($('score'), 1.4);
+        playSound('coin', 1 + n * .022);
       },
       payout() {
+        paid = true;
+        playSound('payout');
         if (balance !== score + result.total) {
           displayScore(score + result.total);
           bounce($('score'), 1.4);
@@ -588,7 +648,7 @@ async function collect() {
   }
 }
 
-function finish(result) {
+function finish(result, paid = false) {
   score += result.total;
   garden = result.next;
   receipts.push({count: result.count, total: result.total});
@@ -599,11 +659,17 @@ function finish(result) {
   $('restart').disabled = false;
   const due = day % daysPerOrder === 0;
   const success = score >= goal.max;
+  if (due) playSound(success ? 'order' : 'stamp');
+  else if (!paid) playSound(result.count ? 'payout' : 'deal');
   if (!due || (success && day < finalDay)) {
     if (due) score = 0;
     day++;
     morning(garden);
     deal();
+    if (due) {
+      scatter();
+      bounce($('note'), .72);
+    }
     return;
   }
 
@@ -625,6 +691,7 @@ function finish(result) {
   $('note').textContent = success ? '四张订单都完成了！再试试其他搭配吧' : '先收获辣椒，再收获售价最高的蔬果，最后用大蒜复售。';
   $('actions').innerHTML = '<button class="primary" id="retry">再玩一局</button>';
   $('retry').onclick = newGame;
+  if (success) scatter();
 }
 
 resume();
