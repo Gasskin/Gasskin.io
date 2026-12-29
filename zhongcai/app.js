@@ -1,6 +1,7 @@
 const $ = id => document.getElementById(id);
 const board = $('board');
 const cropTip = $('cropTip');
+const shovel = $('shovel');
 const dialog = document.querySelector('dialog');
 const goal = document.querySelector('progress');
 const finalDay = orders.length * daysPerOrder;
@@ -11,6 +12,7 @@ let effects;
 let playSound = () => {}; // 音频不可用时仍可照常种菜和结算。
 let day, score, targets, garden, hand, seed, field, routes, activeRound, preview, busy, receipts, ended;
 let moveFrom = null;
+let digging = false;
 
 function newGame() {
   day = 1;
@@ -30,6 +32,7 @@ function orderIndex() {
 function deal() {
   hand = drawSeeds(orders[orderIndex()]);
   seed = field = moveFrom = null;
+  digging = false;
   routes = [];
   activeRound = 0;
   showCards();
@@ -218,10 +221,14 @@ for (const event of ['blur', 'scroll', 'resize', 'pagehide']) window.addEventLis
 function showField() {
   hideCropTip();
   const order = orders[orderIndex()];
+  shovel.hidden = !!field || ended;
+  shovel.disabled = !garden.some(Boolean);
+  shovel.setAttribute('aria-pressed', digging);
   board.style.setProperty('--cols', order.cols);
   board.style.setProperty('--rows', order.rows);
   board.classList.toggle('planting', !field && (!!seed || moveFrom !== null));
   board.classList.toggle('picking', !!field);
+  board.classList.toggle('digging', digging);
   let options = 0;
   plots.forEach((cell, i) => {
     cell.hidden = i % side >= order.cols || i >= order.rows * side;
@@ -238,7 +245,8 @@ function showField() {
       label = `第 ${k + 1} 轮第 ${n + 1} 株 · ${label}` + (resale ? `，复售收入 +${resale}` : '') +
         (k === activeRound ? ' · 点击撤回' : '');
     } else if (!field && !ended && !seed) {
-      if (moveFrom !== null) label += i === moveFrom ? ' · 取消换位' : p ? ' · 互换位置' : ' · 移到这里';
+      if (digging && p) label += ' · 点击铲除';
+      else if (moveFrom !== null) label += i === moveFrom ? ' · 取消换位' : p ? ' · 互换位置' : ' · 移到这里';
       else if (p) label += ' · 点选或拖动换位';
     }
     if (p) label += ' · ' + crops[p.type].skill.replace(/<\/?b>/g, '');
@@ -246,7 +254,7 @@ function showField() {
     cell.disabled = ended || (field ? !ready && k !== activeRound : !seed && !p && moveFrom === null);
     if (ready) options++;
     cell.className = ['plot', wait && 'growing', ready && 'ready', n >= 0 && 'marked',
-      !field && !ended && p && 'movable', moveFrom === i && 'moving',
+      !field && !ended && !digging && p && 'movable', moveFrom === i && 'moving',
       k === 1 && 'second', k === activeRound && 'editing'].filter(Boolean).join(' ');
     if (!p) {
       cell.replaceChildren();
@@ -287,7 +295,7 @@ function render() {
   if (preview) routes = preview.rounds.map(r => r.route);
   const options = showField();
   const moving = moveFrom !== null;
-  $('pickHint').hidden = field ? !options && !preview.count : !moving;
+  $('pickHint').hidden = field ? !options && !preview.count : !moving && !digging;
   const yesterday = receipts.at(-1);
   $('note').textContent = yesterday ? `昨天收了 ${yesterday.count} 株，赚了 ${yesterday.total} 金币` :
     '收菜顺序由你定，满 5 株收益翻倍！';
@@ -313,18 +321,19 @@ function render() {
   save();
   if (!field) {
     const full = garden.every(Boolean);
-    if (moving) $('pickHint').textContent = full ? '点另一株互换位置' : '点空地移栽，点另一株互换';
+    if (digging) $('pickHint').textContent = '点选要铲除的蔬果';
+    else if (moving) $('pickHint').textContent = full ? '点另一株互换位置' : '点空地移栽，点另一株互换';
     $('prompt').textContent = seed ? (full ? `选一株换成${crops[seed].name}` : `点一块地种下${crops[seed].name}`) :
       moving ? `移动${crops[garden[moveFrom].type].name}` :
-      full ? '地已种满，可以换种或跳过' : '';
+      full && !digging ? '菜地已满' : '';
     for (const card of $('choices').children) card.setAttribute('aria-pressed', card.dataset.type === seed);
     if (!garden.some(Boolean)) {
       $('actions').innerHTML = seed ? '<p>再点一次卡片可取消选择</p>' : '<p>选好菜苗后，点一块地种下</p>';
       return;
     }
-    const action = seed ? '再点卡片取消' : moving ? '再点原地取消' : '点选或拖动蔬果换位';
+    const action = digging ? '再点铲子取消' : seed ? '再点卡片取消' : moving ? '再点原地取消' : '点选或拖动蔬果换位';
     $('actions').innerHTML = `<p>${action}</p><button id="skip">跳过种植</button>`;
-    $('skip').onclick = () => { seed = moveFrom = null; field = garden; render(); playSound('deal'); };
+    $('skip').onclick = () => { seed = moveFrom = null; digging = false; field = garden; render(); playSound('deal'); };
     return;
   }
 
@@ -487,6 +496,7 @@ function place(i, type) {
   if (field || busy || ended || plots[i].hidden) return;
   const apply = () => {
     moveFrom = null;
+    digging = false;
     seed = type;
     field = garden.slice();
     field[i] = plant(type);
@@ -499,6 +509,36 @@ function place(i, type) {
   if (garden[i]) {
     popup(`换掉这株${crops[garden[i].type].name}？`, `这株现在值 ${garden[i].price} 金币。改种${crops[type].name}后，原来这株会被移除，拿不到卖菜的钱。`, '换种', apply);
   } else apply();
+}
+
+shovel.onclick = () => {
+  if (field || ended || busy || drag) return;
+  seed = moveFrom = null;
+  digging = !digging;
+  render();
+  playSound('tap');
+};
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && digging && !dialog.open) shovel.click();
+});
+
+function uproot(i) {
+  const p = garden[i];
+  if (!p || field || ended || busy || plots[i].hidden) return;
+  const body = document.createElement('div');
+  body.className = 'uproot';
+  body.innerHTML = `<div class="crop-card" data-grade="${crops[p.type].grade}">
+    ${cardFace(p.type, p.price, p.wait, 'uproot-skill')}</div>
+    铲除后无法恢复，也不会获得金币。今天仍可种菜。`;
+  popup('确定铲除这株蔬果？', body, '确认铲除', () => {
+    garden[i] = null;
+    digging = false;
+    moveFrom = seed = null;
+    render();
+    scatter(plots[i]);
+    playSound('pull', .8);
+  });
 }
 
 function movePlant(from, to, dragged = false) {
@@ -555,6 +595,7 @@ $('choices').onclick = event => {
   const card = event.target.closest('.seed');
   if (!card || field || busy) return;
   moveFrom = null;
+  digging = false;
   seed = seed === card.dataset.type ? null : card.dataset.type;
   render();
   playSound(seed ? 'card' : 'tap');
@@ -566,6 +607,7 @@ board.onclick = event => {
   if (!cell || cell.disabled || busy || (field && event.detail)) return;
   const i = Number(cell.dataset.cell);
   if (field) pickCell(i, true);
+  else if (digging) uproot(i);
   else if (seed) place(i, seed);
   else if (moveFrom !== null) movePlant(moveFrom, i);
   else if (garden[i]) {
@@ -590,16 +632,19 @@ function moveDrag(event) {
     drag.active = true;
     drag.host.setPointerCapture(event.pointerId);
     if (!field) {
-      drag.ghost = drag.source.querySelector('.veg').cloneNode();
+      const tool = drag.source === shovel;
+      drag.ghost = tool ? shovel.querySelector('svg').cloneNode(true) : drag.source.querySelector('.veg').cloneNode();
       drag.ghost.classList.add('ghost');
       document.body.append(drag.ghost);
       drag.source.classList.add('lifted');
-      board.classList.add('planting');
+      board.classList.toggle('digging', tool);
+      board.classList.toggle('planting', !tool);
     } else {
       pickCell(Number(drag.source.dataset.cell));
     }
   }
-  const cell = cellAt(event);
+  let cell = cellAt(event);
+  if (drag.source === shovel && cell && !garden[cell.dataset.cell]) cell = null;
   if (drag.ghost) {
     drag.ghost.style.transform = `translate(${x}px, ${y}px) translate(-50%, -80%) rotate(8deg)`;
     if (cell !== drag.target) {
@@ -623,20 +668,22 @@ function endDrag(event) {
   source.classList.remove('lifted');
   target?.classList.remove('target');
   board.classList.toggle('planting', !field && (!!seed || moveFrom !== null));
+  board.classList.toggle('digging', digging);
   if (event.type !== 'pointerup' || busy) return;
   const cell = cellAt(event);
   if (!cell) return;
   const i = Number(cell.dataset.cell);
-  if (type) place(i, type);
+  if (source === shovel) uproot(i);
+  else if (type) place(i, type);
   else if (field) pickCell(i);
   else movePlant(Number(source.dataset.cell), i, true);
 }
 
-for (const host of [$('choices'), board]) {
+for (const host of [$('choices'), board, shovel.parentElement]) {
   host.onpointerdown = event => {
-    const source = event.target.closest('.seed, .plot');
-    if (!source || !event.isPrimary || event.button !== 0 || busy || drag?.active) return;
-    if (host === board && (source.disabled || (!field && !garden[source.dataset.cell]))) return;
+    const source = event.target.closest('.seed, .plot, #shovel');
+    if (!source || source.disabled || !event.isPrimary || event.button !== 0 || busy || drag?.active) return;
+    if (host === board && (digging || (!field && !garden[source.dataset.cell]))) return;
     source.setPointerCapture(event.pointerId);
     drag = {host, source, type: source.dataset.type, id: event.pointerId, x: event.clientX, y: event.clientY};
   };
