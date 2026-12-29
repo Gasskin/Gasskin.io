@@ -159,9 +159,15 @@ function plotInfo(i) {
 }
 
 let tipTimer;
+function closeTipOnEscape(event) {
+  if (event.key === 'Escape') hideCropTip();
+}
+
 function hideCropTip() {
   clearTimeout(tipTimer);
+  if (cropTip.hidden) return;
   cropTip.hidden = true;
+  window.frameElement?.ownerDocument.removeEventListener('keydown', closeTipOnEscape);
 }
 
 function showCropTip(anchor) {
@@ -176,9 +182,14 @@ function showCropTip(anchor) {
   const box = anchor.getBoundingClientRect();
   const top = Math.min(box.top, anchor.querySelector('.veg').getBoundingClientRect().top);
   const center = box.left + box.width / 2;
+  const area = anchor.closest('section').getBoundingClientRect();
   cropTip.hidden = false;
+  // 刚从站点侧栏进入时，键盘焦点还在外页。只在浮卡可见时监听外页的 Esc。
+  window.frameElement?.ownerDocument.addEventListener('keydown', closeTipOnEscape);
   const {offsetWidth: width, offsetHeight: height} = cropTip;
-  const left = Math.max(12, Math.min(center - width / 2, document.documentElement.clientWidth - width - 12));
+  const minX = area.width >= width ? Math.max(12, area.left) : 12;
+  const maxX = Math.min(area.right, document.documentElement.clientWidth - 12) - width;
+  const left = Math.max(minX, Math.min(center - width / 2, maxX));
   const below = top < height + 24 && innerHeight - box.bottom > top;
   const y = below ? box.bottom + 15 : top - height - 15;
   cropTip.classList.toggle('below', below);
@@ -201,8 +212,8 @@ game.addEventListener('focusin', event => {
 });
 game.addEventListener('focusout', hideCropTip);
 document.addEventListener('pointerdown', hideCropTip, true);
-document.addEventListener('keydown', event => { if (event.key === 'Escape') hideCropTip(); });
-for (const event of ['blur', 'scroll', 'resize']) window.addEventListener(event, hideCropTip);
+document.addEventListener('keydown', closeTipOnEscape);
+for (const event of ['blur', 'scroll', 'resize', 'pagehide']) window.addEventListener(event, hideCropTip);
 
 function showField() {
   hideCropTip();
