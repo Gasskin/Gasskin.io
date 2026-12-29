@@ -36,7 +36,7 @@ function deal() {
 function describe(text) {
   return text
     .replace(/[^，]+，?/g, '<span class="phrase">$&</span>')
-    .replace(/\d+ (?:种蔬果|株玉米|次|步|晚)/g, '<span class="unit">$&</span>')
+    .replace(/不超过 \d+ 株|额外触发|\d+ (?:种蔬果|株玉米|次|步|晚)/g, '<span class="unit">$&</span>')
     .replace(termPattern, '<span class="term">$&</span>')
     .replace(/基础售价|售价|半价|全价/g, '<span class="reminder">$&</span>');
 }
@@ -83,6 +83,7 @@ function resume() {
     // v0.9 的香蕉用 7 / 3 区分首收和已收，更新底价时保留首收状态。
     for (const p of garden) {
       if (p?.type === 'carrot' && p.price === 4) p.price = crops.carrot.price;
+      if (p?.type === 'mango' && p.price === 5) p.price = crops.mango.price;
       if (p?.type === 'banana' && (p.price === 7 || p.price === 3)) p.price += 1;
     }
     ended = false;
@@ -285,9 +286,9 @@ function showHarvest(options) {
       $('pickHint').textContent = '首次复售这株李子，收工奖励 +8';
     } else if (type === 'date' && options) {
       $('pickHint').textContent = '每多复售一种，红枣多奖 4 金币';
-    } else if (type === 'longan' && current.length < 3) {
-      $('pickHint').textContent = '龙眼前面要先收两株，再点可撤回';
-    } else if (current.length === 1 && (type === 'garlic' || type === 'cherry')) {
+    } else if (type === 'passion' && day < finalDay && preview.next[i].price > field[i].price) {
+      $('pickHint').textContent = '接力成功，百香果明天涨 3 金币';
+    } else if (current.length === 1 && (type === 'garlic' || type === 'cherry' || type === 'longan')) {
       $('pickHint').textContent = '排第一就无法复售，再点可撤回';
     }
   }
@@ -401,7 +402,7 @@ function pickCell(i, tap = false) {
   } else if (n < 0 && before.total > preview.total) {
     const prior = before.rounds[activeRound];
     const reason = prior.pineapple ? '菠萝翻倍失效' : field[i].type === 'pear' ? '梨不再留田' :
-      field[route.at(-2)]?.type === 'orange' && route.length <= 4 ? '橙子没排最后' : '留田奖励减少';
+      route.length === 4 && route.some(j => field[j].type === 'orange') ? '超过 3 株，橙子不再加价' : '留田奖励减少';
     $('pickHint').textContent = `${reason}，少赚 ${before.total - preview.total} 金币`;
   }
   bounce(plots[i].querySelector('.veg'), .86);

@@ -32,7 +32,7 @@ const crops = {
 
   strawberry:  {name: '草莓', grade: 1, price: 3, skill: '接力时，售价 <b>+6</b>。'},
   banana:      {name: '香蕉', grade: 1, price: 4, skill: '首次收获时，售价 <b>+4</b>。'},
-  orange:      {name: '橙子', grade: 3, price: 6, wait: 1, skill: '若本轮只收获 1 至 3 株且橙子排在最后，售价 <b>+12</b>。'},
+  orange:      {name: '橙子', grade: 3, price: 6, wait: 1, skill: '本轮收获不超过 3 株，售价 <b>+12</b>。'},
   cherry:      {name: '樱桃', grade: 1, price: 3, skill: '半价复售本轮第一次收获的蔬果。'},
   pear:        {name: '梨', grade: 2, price: 4, skill: '留田时，相邻蔬果售价 <b>+2</b>。'},
   lemon:       {name: '柠檬', grade: 2, price: 3, skill: '本轮每复售 1 次，售价 <b>+3</b>。'},
@@ -40,20 +40,20 @@ const crops = {
   plum:        {name: '李子', grade: 2, price: 6, skill: '本轮首次被复售时，收工奖励 <b>+8</b>。'},
   date:        {name: '红枣', grade: 2, price: 3, skill: '本轮每复售 1 种蔬果，收工奖励 <b>+4</b>。'},
   lychee:      {name: '荔枝', grade: 3, price: 6, wait: 1, skill: '每被复售 1 次，基础售价永久 <b>+2</b>。'},
-  longan:      {name: '龙眼', grade: 3, price: 4, skill: '本轮已收获至少 <b>2 株</b>时，半价复售最近两次收获的蔬果。'},
-  passion:     {name: '百香果', grade: 3, price: 5, skill: '连续接力至少 <b>2 步</b>时，全价复售上一次收获的蔬果。'},
+  longan:      {name: '龙眼', grade: 3, price: 4, skill: '半价复售本轮最近收获的蔬果，最多 <b>2 株</b>。'},
+  passion:     {name: '百香果', grade: 3, price: 5, skill: '接力时，基础售价永久 <b>+3</b>。'},
   bell:        {name: '彩椒', grade: 2, price: 4, skill: '本轮每接力 1 步，售价 <b>+2</b>。'},
 
   persimmon:   {name: '柿子', grade: 2, price: 4, skill: '每留田 1 晚，基础售价永久 <b>+3</b>。'},
-  fig:         {name: '无花果', grade: 4, price: 4, skill: '收工奖励等于留田蔬果的售价之和。'},
+  fig:         {name: '无花果', grade: 4, price: 4, skill: '收工奖励为留田蔬果的总售价。'},
   kumquat:     {name: '金桔', grade: 5, price: 5, skill: '本轮所有复售都按被复售蔬果中的最高售价结算。'},
-  pomelo:      {name: '柚子', grade: 4, price: 4, skill: '本轮第 1 次复售额外触发 <b>1 次</b>。'},
-  mango:       {name: '芒果', grade: 4, price: 5, skill: '本轮接力无需相邻。每接力 1 步，芒果的售价 <b>+2</b>。'},
-  coconut:     {name: '椰子', grade: 4, price: 2, skill: '本轮收获至少 <b>3 种</b>蔬果即可满篮。'},
+  pomelo:      {name: '柚子', grade: 4, price: 4, skill: '本轮首次复售额外触发 <b>1 次</b>。'},
+  mango:       {name: '芒果', grade: 4, price: 8, skill: '本轮接力无需相邻。'},
+  coconut:     {name: '椰子', grade: 4, price: 2, skill: '本轮收获 <b>3 种</b>蔬果即可满篮。'},
 
   pineapple:   {name: '菠萝', grade: 5, price: 5, skill: '本轮只收获 3 株且品种各异时，最后一次收获的售价 <b>×4</b>。'},
   dragon:      {name: '火龙果', grade: 5, price: 5, skill: '本轮连续接力从第 <b>3 步</b>起，每步全价复售上一次收获的蔬果。'},
-  pomegranate: {name: '石榴', grade: 4, price: 5, skill: '本轮每复售 1 种蔬果，石榴的售价 <b>+6</b>。'},
+  pomegranate: {name: '石榴', grade: 4, price: 5, skill: '本轮每复售 1 种蔬果，售价 <b>+6</b>。'},
   bayberry:    {name: '杨梅', grade: 5, price: 5, skill: '本轮复售至少 3 种蔬果时，每次复售额外触发 <b>1 次</b>。'}
 };
 const fruitTypes = Object.keys(crops).slice(6);
@@ -151,10 +151,8 @@ function scoreRound(next, route, adds, leftValue) {
     if (!n) return;
     if (type === 'garlic') sales.push({at: n, from: n - 1});
     if (type === 'cherry') sales.push({at: n, from: 0, half: true});
-    if (type === 'longan' && n >= 2) sales.push({at: n, from: n - 2, half: true}, {at: n, from: n - 1, half: true});
-    if (type === 'passion' && links[n] >= 2) {
-      sales.push({at: n, from: n - 1});
-      relayUsed = true;
+    if (type === 'longan') {
+      for (let from = Math.max(0, n - 2); from < n; from++) sales.push({at: n, from, half: true});
     }
     if (dragon && links[n] >= 3) {
       sales.push({at: n, from: n - 1});
@@ -186,10 +184,9 @@ function scoreRound(next, route, adds, leftValue) {
           relayUsed = true;
         }
         break;
-      case 'orange': if (count <= 3 && n === count - 1) price += 12; break;
+      case 'orange': if (count <= 3) price += 12; break;
       case 'lemon': price += 3 * resales; break;
       case 'bell':
-      case 'mango':
         price += 2 * steps;
         relayUsed = true;
         break;
@@ -205,6 +202,10 @@ function scoreRound(next, route, adds, leftValue) {
     income[i] = prices[n];
     const p = next[i];
     if (p.type === 'cabbage') p.price++;
+    if (p.type === 'passion' && links[n]) {
+      p.price += 3;
+      relayUsed = true;
+    }
     if (p.type === 'lychee') p.price += 2 * sold[n];
     if (p.type === 'melon' || p.type === 'banana') p.price = crops[p.type].price;
     if (p.type === 'plum' && sold[n]) rewards.push({type: p.type, amount: 8});
