@@ -111,8 +111,10 @@ function resume() {
 }
 
 function popup(title, body, ok, confirm) {
-  $('heading').textContent = title;
+  $('heading').replaceChildren(title);
   $('message').replaceChildren(body);
+  // 长图鉴由玩家逐组浏览，打开时只读出概况。
+  dialog.setAttribute('aria-describedby', body.className === 'catalog' ? 'catalog-count' : 'message');
   dialog.querySelector('[value=cancel]').hidden = !confirm;
   dialog.querySelector('[value=ok]').textContent = ok;
   dialog.returnValue = '';
@@ -143,6 +145,48 @@ $('explain').onclick = () => {
 };
 
 $('restart').onclick = () => popup('重新开局？', '将清空本局进度，回到第 1 天。', '重新开始', newGame);
+
+$('catalog').onclick = () => {
+  const title = document.createElement('span');
+  title.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><use href="#album"/></svg>蔬果图鉴
+    <small id="catalog-count">${available.length} 种可抽取 · ${reserve.length} 种候补</small>`;
+  const book = document.createElement('div');
+  book.className = 'catalog';
+  book.innerHTML = `
+    <div class="catalog-filters" role="group" aria-label="按构筑筛选">
+      <button type="button" data-group="全部" aria-pressed="true">全部<small>${cropTypes.length}</small></button>
+      ${cropGroups.map(([name, , types]) => `
+        <button type="button" data-group="${name}" aria-pressed="false">
+          ${icon(types[0])}${name}<small>${types.length}</small>
+        </button>`).join('')}
+    </div>
+    <div class="catalog-pages" tabindex="0" role="region" aria-label="蔬果卡牌">
+      ${cropGroups.map(([name, note, types]) => `
+        <section data-group="${name}" aria-label="${name}">
+          <h3>${name}<small>${types.length} 种</small><span>${note}</span></h3>
+          <div class="catalog-cards">
+            ${types.map(t => {
+              const c = crops[t];
+              return `<article class="crop-card" data-grade="${c.grade}" data-type="${t}">
+                <span class="sr">${'白绿蓝紫橙'[c.grade - 1]}卡</span>
+                ${cardFace(t, c.price, c.wait, 'catalog-' + t)}
+              </article>`;
+            }).join('')}
+          </div>
+        </section>`).join('')}
+    </div>`;
+  const filters = book.querySelector('.catalog-filters');
+  const pages = book.querySelector('.catalog-pages');
+  filters.onclick = event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    const group = button.dataset.group;
+    for (const tab of filters.children) tab.setAttribute('aria-pressed', tab === button);
+    for (const section of pages.children) section.hidden = group !== '全部' && section.dataset.group !== group;
+    pages.scrollTop = 0;
+  };
+  popup(title, book, '返回菜园');
+};
 
 // 保留地块和贴纸节点，选菜时不打断手势或重播整片菜地的动画。
 const plots = Array.from({length: side * side}, (_, i) => {
@@ -709,7 +753,7 @@ async function collect() {
   if (!field || busy || drag?.active) return;
   if (!preview.count || reduceMotion.matches) return finish(preview);
   busy = true;
-  $('restart').disabled = true;
+  $('restart').disabled = $('catalog').disabled = true;
   board.inert = true;
   $('summary').inert = true;
   $('pickHint').hidden = true;
@@ -817,7 +861,7 @@ function finish(result, paid = false) {
   busy = false;
   board.inert = false;
   $('summary').inert = false;
-  $('restart').disabled = false;
+  $('restart').disabled = $('catalog').disabled = false;
   const due = day % daysPerOrder === 0;
   const success = score >= goal.max;
   if (due) playSound(success ? 'order' : 'stamp');
