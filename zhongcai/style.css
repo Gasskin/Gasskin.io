@@ -18,7 +18,7 @@ body {
   --depth: min(18svh, 17vw);
   border-image: url(meadow.webp) 200 260 fill / 0 min(23vw, 25svh) var(--depth);
 }
-/* 地块、手册和选苗使用相同的原色贴纸。 */
+/* 地块和选苗使用相同的原色贴纸。 */
 .veg {
   display: inline-block;
   position: relative;
@@ -95,8 +95,8 @@ h1 text {
   stroke-linejoin: round;
   paint-order: stroke fill;
 }
-#help { order: 2; white-space: nowrap; font-size: clamp(16px, 2cqi, 29px); padding: .43em .7em; }
-.order, .panel, dialog, #help {
+#restart { order: 2; white-space: nowrap; font-size: clamp(16px, 2cqi, 29px); padding: .43em .7em; }
+.order, .panel, dialog, #restart {
   --rim: clamp(4px, .57cqi, 8px);
   border: 0;
   border-radius: 1em;
@@ -454,10 +454,9 @@ h2 { font-size: 1.37em; margin: .7em 0 .45em; }
 .planted { text-align: center; padding: 12px; border-radius: 14px; box-shadow: var(--lift); }
 .planted .veg { display: block; width: 76px; height: 76px; margin: 0 auto 6px; }
 .line { justify-content: space-between; font-weight: 700; padding: 5px 0; gap: 7px; }
-.line .veg { width: 2.3em; }
 .line strong { margin-left: auto; color: var(--leaf); }
 #summary .line { font-size: .94em; padding: .1em 0; }
-#summary p, #message p { margin: .5em 0; font-size: .94em; }
+#summary p { margin: .5em 0; font-size: .94em; }
 #summary .reward { font-size: .86em; font-weight: bold; color: #945114; }
 #summary .total { color: var(--leaf); font-size: 1.25em; font-weight: 900; border-top: 2px dashed #d9bc7e; padding-top: 8px; margin-bottom: 0; }
 #note { margin: .35em auto 0; text-align: center; width: fit-content; border-radius: 2em; padding: .38em 1.3em; font-size: clamp(14px, 1.75cqi, 25px); color: #fffce5; font-weight: bold; }
@@ -466,14 +465,9 @@ dialog::backdrop { background: #1a331f80; }
 dialog h2 { margin-top: 0; }
 dialog[open] { display: flex; flex-direction: column; }
 #message { overflow-y: auto; overscroll-behavior: contain; }
-#message summary { font-weight: bold; color: var(--leaf); cursor: pointer; padding: 5px 0; }
-#message .line b { white-space: nowrap; }
-#restart { font-size: 13px; margin: 6px 1px 8px; padding: 5px 12px; }
-#message .line { font-size: 13px; font-weight: 500; justify-content: start; }
 @container (max-width: 930px) {
   header { margin-bottom: 25px; }
   #note { margin-top: 23px; }
-  .line .veg { width: 1.8em; }
   #summary .total { font-size: 1.05em; }
 }
 @container (max-width: 570px) {
@@ -498,7 +492,7 @@ dialog[open] { display: flex; flex-direction: column; }
   main { width: min(96%, 480px); padding: clamp(5px, 50svh - 395px, 28px) 0 16px; }
   header { flex-wrap: wrap; gap: 9px; margin: 0 3% 15px; }
   h1 { font-size: clamp(22px, 6.5cqi, 28px); }
-  #help { order: 0; margin-left: auto; padding: 6px 13px; font-size: 14px; }
+  #restart { order: 0; margin-left: auto; padding: 6px 13px; font-size: 14px; }
   .order { width: 100%; padding: 7px 10px; gap: 8px; border-radius: 15px; }
   #day { font-size: 14px; }
   .goal { font-size: clamp(10px, 3.1cqi, 13px); padding-left: 8px; }

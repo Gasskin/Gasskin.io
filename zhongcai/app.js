@@ -79,33 +79,16 @@ function resume() {
 
 function popup(title, body, ok, confirm) {
   $('heading').textContent = title;
-  $('message').innerHTML = body;
+  $('message').textContent = body;
   dialog.querySelector('[value=ok]').textContent = ok;
-  dialog.querySelector('[value=cancel]').hidden = !confirm;
   dialog.returnValue = '';
   dialog.onclose = () => {
-    if (confirm && dialog.returnValue === 'ok') confirm();
+    if (dialog.returnValue === 'ok') confirm();
   };
   dialog.showModal();
 }
 
-$('help').onclick = () => {
-  popup('疯狂菜园手册', `<p>${finalDay} 天，${orders.length} 张订单。每 ${daysPerOrder} 天交单，依次赚够 ${orders.map(o => o.goal).join('、')} 金币。菜和身价保留，金币从新订单重新累计。</p>
-    <p><b>选苗</b>　底板品质从白、绿、蓝、紫到橙。点卡再点地，或直接拖种。没写天数就当天成熟。已有作物后可以跳过种植。</p>
-    <p><b>菜地</b>　开局 3×3，第 6 天扩至 3×4，第 11 天扩至 4×4。种下后位置固定。在原地换种会失去旧株的成长。</p>
-    <p><b>收菜</b>　点选或划过熟菜，再点本轮已选的菜可撤回。「下一天」统一结算。没选就留田，收后次日再熟，西瓜要两天。</p>
-    <p><b>分轮</b>　前 5 天只收一轮。第 6 天起，点「第一轮」或「第二轮」切换。两轮共用 ${dailyLimit} 株，可以收 7＋3、5＋5，也能只收一轮或少收。每株每天只能收一次。</p>
-    <p><b>技能</b>　每轮独立计算首尾、接力和复售。复售只复制售价，半价向下取整。第一轮催熟的菜可在第二轮收，撤回催熟会移除依赖它的选择。共边指地块共用一条边。</p>
-    <p><b>计价</b>　每轮满 5 株整轮翻倍，日终奖励另加。留熟看两轮结束后的田地，梨每天只奖励一次。</p>
-    <details><summary>查看全部 ${Object.keys(crops).length} 种蔬果</summary>
-      ${Object.entries(crops).map(([t, c]) => `<div class="line">${icon(t)}<b>${c.name}</b><span>${c.wait ? c.wait + '天熟，' : ''}${c.skill}</span></div>`).join('')}
-    </details>
-    ${ended ? '' : '<button id="restart">重新开局</button>'}`, '知道了');
-  if ($('restart')) $('restart').onclick = () => {
-    dialog.close();
-    dialog.addEventListener('close', () => popup('重新开局？', '将清空本局进度，回到第 1 天。', '重新开始', newGame), {once: true});
-  };
-};
+$('restart').onclick = () => popup('重新开局？', '将清空本局进度，回到第 1 天。', '重新开始', newGame);
 
 // 保留地块和贴纸节点，选菜时不打断手势或重播整片菜地的动画。
 const plots = Array.from({length: side * side}, (_, i) => {
@@ -421,7 +404,7 @@ async function collect() {
   if (!field || busy || drag?.active) return;
   if (!preview.count || reduceMotion.matches) return finish(preview);
   busy = true;
-  $('help').disabled = true;
+  $('restart').disabled = true;
   board.inert = true;
   $('summary').inert = true;
   $('pickHint').hidden = true;
@@ -490,7 +473,7 @@ function finish(result) {
   busy = false;
   board.inert = false;
   $('summary').inert = false;
-  $('help').disabled = false;
+  $('restart').disabled = false;
   const due = day % daysPerOrder === 0;
   const success = score >= goal.max;
   if (!due || (success && day < finalDay)) {
