@@ -5,7 +5,6 @@ const goal = document.querySelector('progress');
 const finalDay = orders.length * daysPerOrder;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const saveKey = 'zhongcai:orders:v1';
-const termPattern = new RegExp(Object.keys(glossary).sort((a, b) => b.length - a.length).join('|'), 'g');
 let effects;
 let day, score, garden, hand, seed, field, routes, activeRound, preview, busy, receipts, ended;
 
@@ -33,19 +32,19 @@ function deal() {
 }
 
 function describe(text) {
-  return text.replace(termPattern, word =>
-    `<button type="button" class="term" aria-haspopup="dialog">${word}</button>`);
+  return text.replace(/收获|本轮|成熟|催熟|相邻|接力|基础售价|售价|复售|半价|留田|收工奖励|满篮|交单日/g, '<span class="term">$&</span>');
 }
 
 function showCards() {
   $('choices').innerHTML = hand.map(t => {
     const c = crops[t];
-    const wait = c.wait ? `<span class="ripen">${c.wait === 1 ? '明天' : '后天'}${describe('成熟')}</span>` : '';
-    return `<div class="seed" data-type="${t}" data-grade="${c.grade}">
+    const wait = c.wait ? `<span class="ripen">${c.wait === 1 ? '明天' : '后天'}成熟</span>` : '';
+    return `<button class="seed" data-type="${t}" data-grade="${c.grade}"
+        aria-describedby="skill-${t}" aria-label="${c.name}，${c.price} 金币，品质${'白绿蓝紫橙'[c.grade - 1]}${c.wait ? '，' + c.wait + ' 天后成熟' : ''}">
       ${icon(t)}<span class="copy">
-        <strong><button class="seed-name" aria-describedby="skill-${t}" aria-label="${c.name}，${c.price} 金币，品质${'白绿蓝紫橙'[c.grade - 1]}${c.wait ? '，' + c.wait + ' 天后成熟' : ''}">${c.name}</button><small><i class="coin"></i>${c.price}</small>${wait}</strong>
+        <strong>${c.name}<small><i class="coin"></i>${c.price}</small>${wait}</strong>
         <span class="desc" id="skill-${t}">${describe(c.skill)}</span>
-      </span></div>`;
+      </span></button>`;
   }).join('');
 }
 
@@ -86,10 +85,9 @@ function popup(title, body, ok, confirm) {
   $('heading').textContent = title;
   $('message').textContent = body;
   dialog.querySelector('[value=ok]').textContent = ok;
-  dialog.querySelector('[value=cancel]').hidden = !confirm;
   dialog.returnValue = '';
   dialog.onclose = () => {
-    if (dialog.returnValue === 'ok') confirm?.();
+    if (dialog.returnValue === 'ok') confirm();
   };
   dialog.showModal();
 }
@@ -188,9 +186,9 @@ function render() {
     const full = garden.every(Boolean);
     $('prompt').textContent = seed ? (full ? `选一株换成${crops[seed].name}` : `点一块地种下${crops[seed].name}`) :
       full ? '地已种满，可以换种或跳过' : '点选或拖动菜苗';
-    for (const card of $('choices').children) card.querySelector('.seed-name').setAttribute('aria-pressed', card.dataset.type === seed);
+    for (const card of $('choices').children) card.setAttribute('aria-pressed', card.dataset.type === seed);
     if (!garden.some(Boolean)) {
-      $('actions').innerHTML = seed ? '<p>再点一次卡片可取消选择</p>' : '<p>点带下划线的关键词查看说明</p>';
+      $('actions').innerHTML = seed ? '<p>再点一次卡片可取消选择</p>' : '<p>选好菜苗后，点一块地种下</p>';
       return;
     }
     const action = seed ? '<p>再点卡片取消</p>' : '<p>种下后位置固定</p>';
@@ -318,17 +316,9 @@ function pickCell(i, tap = false) {
   bounce(plots[i].querySelector('.veg'), .86);
 }
 
-document.querySelector('.panel').onclick = event => {
-  if (busy) return;
-  const term = event.target.closest('.term');
-  if (term) {
-    const [meaning, type, example] = glossary[term.textContent];
-    popup(term.textContent, meaning, '知道了');
-    $('message').insertAdjacentHTML('beforeend', `<span class="example">${icon(type)}<span>${example}</span></span>`);
-    return;
-  }
+$('choices').onclick = event => {
   const card = event.target.closest('.seed');
-  if (!card || field) return;
+  if (!card || field || busy) return;
   seed = seed === card.dataset.type ? null : card.dataset.type;
   render();
 };
@@ -403,8 +393,7 @@ for (const host of [$('choices'), board]) {
     const source = event.target.closest('.seed, .plot');
     if (!source || !event.isPrimary || event.button !== 0 || busy || drag?.active) return;
     if (host === board && (!field || source.disabled)) return;
-    // 轻点时保留词条的点击目标，超过拖动阈值后仍可从文字起拖。
-    (event.target.closest('button') || source).setPointerCapture(event.pointerId);
+    source.setPointerCapture(event.pointerId);
     drag = {host, source, type: source.dataset.type, id: event.pointerId, x: event.clientX, y: event.clientY};
   };
   host.onpointermove = moveDrag;
