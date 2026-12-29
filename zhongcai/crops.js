@@ -1,5 +1,5 @@
 const side = 4;
-const basketSize = 6;
+const dailyLimit = 10;
 const daysPerOrder = 5;
 const orders = [
   {goal:   85, rows: 3, cols: 3, weights: [60, 30, 10,  0,  0]},
@@ -14,12 +14,12 @@ const crops = {
   cabbage:     {name: '白菜', grade: 1, price: 5, skill: '每收一次，身价永久 +2'},
   carrot:      {name: '胡萝卜', grade: 1, price: 4, skill: '共边的菜早熟 1 天'},
   melon:       {name: '西瓜', grade: 1, price: 12, wait: 2, skill: '熟后每晚 +10，最多 +20'},
-  corn:        {name: '玉米', grade: 1, price: 3, skill: '同收的玉米每多一株 +3'},
+  corn:        {name: '玉米', grade: 1, price: 3, skill: '本轮每多收一株玉米 +3'},
   garlic:      {name: '大蒜', grade: 1, price: 2, skill: '复售上一株的售价'},
 
   strawberry:  {name: '草莓', grade: 1, price: 3, skill: '与上一株共边，售价 +6'},
   banana:      {name: '香蕉', grade: 1, price: 3, skill: '第一次收获时 +4'},
-  orange:      {name: '橙子', grade: 3, price: 6, wait: 1, skill: '收 1–3 株且最后收它，+12'},
+  orange:      {name: '橙子', grade: 3, price: 6, wait: 1, skill: '本轮收 1–3 株，压轴 +12'},
   cherry:      {name: '樱桃', grade: 1, price: 3, skill: '复售首株半价，最多 +12'},
   pear:        {name: '梨', grade: 2, price: 4, skill: '留熟梨，收其他菜日终 +2，限一次'},
   lemon:       {name: '柠檬', grade: 2, price: 3, skill: '下一株售价 +2'},
@@ -38,8 +38,8 @@ const crops = {
   mango:       {name: '芒果', grade: 4, price: 5, skill: '每换一次品种 +3，最多 +15'},
   coconut:     {name: '椰子', grade: 4, price: 2, skill: '收它在内的 4 株也能满篮'},
 
-  pineapple:   {name: '菠萝', grade: 5, price: 5, skill: '只收 3 株不同菜，日终奖末株售价 ×4，最多 +144'},
-  dragon:      {name: '火龙果', grade: 5, price: 5, skill: '最长共边换种接力，日终每步 +24'},
+  pineapple:   {name: '菠萝', grade: 5, price: 5, skill: '本轮只收 3 株不同菜，日终奖末株售价 ×4，最多 +144'},
+  dragon:      {name: '火龙果', grade: 5, price: 5, skill: '最长共边换种接力，日终每步 +24，最多 +120'},
   pomegranate: {name: '石榴', grade: 4, price: 5, skill: '每有一种菜被复售，+6，最多 +18'},
   bayberry:    {name: '杨梅', grade: 5, price: 5, skill: '每种被复售的菜日终 +32，最多 +128'}
 };
@@ -77,13 +77,48 @@ function morning(field) {
   }
 }
 
-// 预览和确认共用同一份结果。复售对象、接力和首尾条件要按完整队列重算。
-function harvest(field, route, day) {
+// 先按时间顺序重放催熟。修改前一轮时，只移除后面失去成熟条件的菜。
+function harvest(field, routes, day) {
   const next = field.map(p => p && {...p});
-  const types = route.map(i => field[i].type);
+  const picked = new Set(), growth = [];
+  const rounds = Array.from({length: day > daysPerOrder ? 2 : 1}, (_, k) => {
+    const route = [];
+    for (const i of routes[k] || []) {
+      if (picked.size === dailyLimit) break;
+      const p = next[i];
+      if (!p || p.wait || picked.has(i)) continue;
+      picked.add(i);
+      route.push(i);
+      p.wait = p.type === 'melon' ? 2 : 1;
+      if (p.type === 'carrot') {
+        for (const j of neighbors(i)) {
+          if (next[j]?.wait && !picked.has(j)) {
+            next[j].wait--;
+            (growth[i] ??= []).push(j);
+          }
+        }
+      }
+    }
+    // 回到第一轮时，不能提前选到第二轮才催熟的菜。
+    return {route, wait: next.map(p => p?.wait)};
+  });
+
+  const left = next.filter(p => p?.wait === 0);
+  const pear = picked.size && left.some(p => p.type === 'pear') ? 2 : 0;
+  let total = pear;
+  for (const r of rounds) {
+    Object.assign(r, scoreRound(next, r.route, day, left.length));
+    total += r.total;
+  }
+  return {next, rounds, growth, count: picked.size, pear, total};
+}
+
+// 首尾、接力、复售和满篮按轮计算，留熟数量看全天最后的田地。
+function scoreRound(next, route, day, leftCount) {
+  const types = route.map(i => next[i].type);
   const count = route.length;
   const corn = types.filter(t => t === 'corn').length;
-  const growth = [], income = [], prices = [], links = [], rewards = [];
+  const income = [], prices = [], links = [], rewards = [];
   const echoes = types.map((type, n) => {
     if (type === 'garlic' && n) return [n - 1];
     if (type === 'cherry' && n) return [0];
@@ -110,14 +145,6 @@ function harvest(field, route, day) {
     const p = next[i];
     let price = p.price + adds[n];
     switch (p.type) {
-      case 'carrot':
-        for (const j of neighbors(i)) {
-          if (next[j]?.wait && income[j] === undefined) {
-            next[j].wait--;
-            (growth[i] ??= []).push(j);
-          }
-        }
-        break;
       case 'corn': price += 3 * (corn - 1); break;
       case 'strawberry': if (n && neighbors(i).includes(route[n - 1])) price += 6; break;
       case 'orange': if (count <= 3 && n === count - 1) price += 12; break;
@@ -137,28 +164,25 @@ function harvest(field, route, day) {
     if (p.type === 'cabbage') p.price += 2;
     if (p.type === 'lychee' && sold.has(n)) p.price = Math.min(15, p.price + 3);
     if (['melon', 'banana', 'persimmon'].includes(p.type)) p.price = crops[p.type].price;
-    p.wait = p.type === 'melon' ? 2 : 1;
   });
 
   // 日终奖励在满篮之后单独入账，不再参与翻倍或复售。
-  const left = next.filter(p => p?.wait === 0);
-  if (count && left.some(p => p.type === 'pear')) rewards.push({type: 'pear', amount: 2});
   types.forEach((type, n) => {
     let amount = 0;
     switch (type) {
       case 'plum': if (sold.has(n)) amount = 6; break;
-      case 'fig': amount = Math.min(left.length, 3) * 4; break;
+      case 'fig': amount = Math.min(leftCount, 3) * 4; break;
       case 'kumquat': amount = Math.min(96, 2 * Math.max(0, ...[...sold].map(s => prices[s]))); break;
       case 'bayberry': amount = Math.min(4, varieties) * 32; break;
       case 'pineapple':
         if (count === 3 && new Set(types).size === 3) amount = Math.min(prices[2] * 4, 144);
         break;
-      case 'dragon': amount = Math.max(...links) * 24; break;
+      case 'dragon': amount = Math.min(5, Math.max(...links)) * 24; break;
     }
     if (amount) rewards.push({type, amount});
   });
   const multiplier = count >= 5 || (count === 4 && types.includes('coconut')) ? 2 : 1;
   const bonus = rewards.reduce((sum, r) => sum + r.amount, 0);
-  return {next, income, growth, prices, echoes, rewards, bonus, subtotal, multiplier,
+  return {income, prices, echoes, rewards, bonus, subtotal, multiplier,
     total: subtotal * multiplier + bonus};
 }

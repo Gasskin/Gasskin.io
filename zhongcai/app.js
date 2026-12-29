@@ -6,7 +6,7 @@ const finalDay = orders.length * daysPerOrder;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const saveKey = 'zhongcai:orders:v1';
 let effects;
-let day, score, garden, hand, seed, field, route, preview, busy, receipts, ended;
+let day, score, garden, hand, seed, field, routes, activeRound, preview, busy, receipts, ended;
 
 function newGame() {
   day = 1;
@@ -25,7 +25,8 @@ function orderIndex() {
 function deal() {
   hand = drawSeeds(orders[orderIndex()]);
   seed = field = null;
-  route = [];
+  routes = [];
+  activeRound = 0;
   showCards();
   render();
 }
@@ -54,7 +55,7 @@ function save() {
   try {
     if (ended) return localStorage.removeItem(saveKey);
     const spot = field ? field.findIndex((p, i) => p !== garden[i]) : null;
-    localStorage.setItem(saveKey, JSON.stringify({day, score, receipts, garden, hand, seed, spot, route}));
+    localStorage.setItem(saveKey, JSON.stringify({day, score, receipts, garden, hand, seed, spot, routes, activeRound}));
   } catch { /* 存储不可用时仍可在当前页面完成一局。 */ }
 }
 
@@ -62,8 +63,11 @@ function resume() {
   try {
     const data = JSON.parse(localStorage.getItem(saveKey));
     if (!data) return newGame();
-    ({day, score, receipts, garden, hand, seed, route} = data);
+    ({day, score, receipts, garden, hand, seed} = data);
+    routes = data.routes || [data.route || []]; // 旧版单轮存档沿用原顺序。
+    activeRound = day > daysPerOrder && data.activeRound === 1 ? 1 : 0;
     if (receipts.length !== day - 1 || garden.length !== side ** 2 || hand.length !== 3) return newGame();
+    ended = false;
     field = data.spot === null ? null : garden.slice();
     if (field && data.spot >= 0) field[data.spot] = plant(seed);
     showCards();
@@ -89,8 +93,10 @@ $('help').onclick = () => {
   popup('疯狂菜园手册', `<p>${finalDay} 天，${orders.length} 张订单。每 ${daysPerOrder} 天交单，依次赚够 ${orders.map(o => o.goal).join('、')} 金币。菜和身价保留，金币从新订单重新累计。</p>
     <p><b>选苗</b>　底板品质从白、绿、蓝、紫到橙。点卡再点地，或直接拖种。没写天数就当天成熟。已有作物后可以跳过种植。</p>
     <p><b>菜地</b>　开局 3×3，第 6 天扩至 3×4，第 11 天扩至 4×4。种下后位置固定。在原地换种会失去旧株的成长。</p>
-    <p><b>收菜</b>　点选或划过任意熟菜，最多 ${basketSize} 株。点队尾撤回。「下一天」确认结算，没选就留田。收后次日再熟，西瓜要两天。</p>
-    <p><b>计价</b>　复售只复制售价，半价向下取整。满 5 株整篮翻倍，日终奖励另加。共边指地块共用一条边。</p>
+    <p><b>收菜</b>　点选或划过熟菜，再点本轮已选的菜可撤回。「下一天」统一结算。没选就留田，收后次日再熟，西瓜要两天。</p>
+    <p><b>分轮</b>　前 5 天只收一轮。第 6 天起，点「第一轮」或「第二轮」切换。两轮共用 ${dailyLimit} 株，可以收 7＋3、5＋5，也能只收一轮或少收。每株每天只能收一次。</p>
+    <p><b>技能</b>　每轮独立计算首尾、接力和复售。复售只复制售价，半价向下取整。第一轮催熟的菜可在第二轮收，撤回催熟会移除依赖它的选择。共边指地块共用一条边。</p>
+    <p><b>计价</b>　每轮满 5 株整轮翻倍，日终奖励另加。留熟看两轮结束后的田地，梨每天只奖励一次。</p>
     <details><summary>查看全部 ${Object.keys(crops).length} 种蔬果</summary>
       ${Object.entries(crops).map(([t, c]) => `<div class="line">${icon(t)}<b>${c.name}</b><span>${c.wait ? c.wait + '天熟，' : ''}${c.skill}</span></div>`).join('')}
     </details>
@@ -124,19 +130,19 @@ function showField() {
       return;
     }
     const p = (field || garden)[i];
-    const n = route.indexOf(i);
-    const tail = i === route.at(-1);
-    const wait = n >= 0 ? 0 : (preview?.next || garden)[i]?.wait;
-    const ready = field && n < 0 && wait === 0 && route.length < basketSize;
+    const k = preview?.rounds.findIndex(r => r.route.includes(i)) ?? -1;
+    const n = k < 0 ? -1 : routes[k].indexOf(i);
+    const wait = n >= 0 ? 0 : field ? preview.rounds[activeRound].wait[i] : p?.wait;
+    const ready = field && n < 0 && wait === 0 && preview.count < dailyLimit;
     const badge = n >= 0 ? n + 1 : p && field && p !== garden[i] ? '新' : '';
     const label = p ? crops[p.type].name + (wait ? `还差 ${wait} 天` : `售价 ${p.price}`) : '空地';
     cell.title = p ? label + ' · ' + crops[p.type].skill : label;
-    if (n >= 0) cell.title = `第 ${n + 1} 株 · ${cell.title}`;
-    if (tail) cell.title += ' · 点击撤回';
+    if (n >= 0) cell.title = `第 ${k + 1} 轮第 ${n + 1} 株 · ${cell.title}` + (k === activeRound ? ' · 点击撤回' : '');
     cell.setAttribute('aria-label', `第${Math.floor(i / side) + 1}行第${i % side + 1}列，${cell.title}`);
-    cell.disabled = ended || (field ? !ready && !tail : !seed);
+    cell.disabled = ended || (field ? !ready && k !== activeRound : !seed);
     if (ready) options++;
-    cell.className = ['plot', wait && 'growing', ready && 'ready', n >= 0 && 'marked', tail && 'tail'].filter(Boolean).join(' ');
+    cell.className = ['plot', wait && 'growing', ready && 'ready', n >= 0 && 'marked',
+      k === 1 && 'second', k === activeRound && 'editing'].filter(Boolean).join(' ');
     if (!p) {
       cell.replaceChildren();
       return;
@@ -144,7 +150,7 @@ function showField() {
     if (!cell.querySelector('.' + p.type)) {
       cell.innerHTML = `<span class="crop">${icon(p.type)}<small></small><b class="badge"></b></span>`;
     }
-    const value = n >= 0 ? `+${preview.income[i]}` : wait ? `${wait}天熟` : `<i class="coin"></i>${p.price}`;
+    const value = n >= 0 ? `+${preview.rounds[k].income[i]}` : wait ? `${wait}天熟` : `<i class="coin"></i>${p.price}`;
     cell.querySelector('small').innerHTML = value;
     cell.querySelector('.badge').textContent = badge;
   });
@@ -169,18 +175,17 @@ function render() {
     if (i === (field ? 1 : 0)) li.setAttribute('aria-current', 'step');
     else li.removeAttribute('aria-current');
   });
-  preview = field && harvest(field, route, day);
+  preview = field && harvest(field, routes, day);
+  if (preview) routes = preview.rounds.map(r => r.route);
   const options = showField();
-  const count = route.length;
-  $('pickHint').hidden = !field || (!options && !count);
-  $('pickHint').textContent = count === basketSize ? '菜篮已满，点最后一株撤回' :
-    count ? '再点最后一株可撤回' : '点选任意熟菜，安排顺序';
+  $('pickHint').hidden = !field || (!options && !preview.count);
   const yesterday = receipts.at(-1);
   $('note').textContent = yesterday ? `昨天收了 ${yesterday.count} 株，赚了 ${yesterday.total} 金币` :
     '收菜顺序由你定，满 5 株收益翻倍！';
   if (day > 1 && day % daysPerOrder === 1) {
     const o = orders[index];
     $('note').textContent = `第 ${index} 单完成！` + (index < 3 ? `菜地已扩至 ${o.rows}×${o.cols}` : '还有 5 天，冲刺最后一单！');
+    if (index === 1) $('note').textContent += '，解锁第二轮收菜！';
   }
   if (due === day) {
     const gap = goal.max - score - (preview?.total || 0);
@@ -212,40 +217,75 @@ function render() {
       return null;
     });
   }
-  $('prompt').textContent = count ? `收菜顺序 · ${count} / ${basketSize}` : options ? '从哪一株开始收？' : '今天还没有熟菜';
-  if (count) {
-    const bonus = preview.rewards.map(r => `${crops[r.type].name} +${r.amount}`).join('、');
-    const paid = preview.multiplier > 1;
-    let hint = paid ? (count === 4 ? '椰子凑满篮，收益翻倍！' : '已选满 5 株，收益翻倍！') :
-      options ? '按选中顺序收菜，满 5 株翻倍' : '只收选中的菜，其余留在地里';
-    if (count > 1) {
-      const prior = harvest(field, route.slice(0, -1), day);
-      if (prior.total > preview.total) {
-        $('pickHint').textContent = `多收这株少赚 ${prior.total - preview.total}，再点可撤回`;
-        const lost = [];
-        if (count <= 4 && field[route.at(-2)].type === 'orange') lost.push('橙子压轴');
-        if (prior.rewards.some(r => r.type === 'pineapple')) lost.push('菠萝三株奖');
-        hint = lost.length ? `${lost.join('、')}失效` : '留在田里的熟菜变少，日终奖励降低';
-      }
-    }
-    const total = (paid ? preview.subtotal + ' × 2' : preview.subtotal) + (preview.bonus ? ' + ' + preview.bonus : '');
-    $('summary').innerHTML = `<div class="chain">${route.map((i, n) => {
-      const type = field[i].type;
-      const detail = preview.echoes[n].length ? ` · 复售 +${preview.income[i] - preview.prices[n]}` : '';
-      return `<span title="${crops[type].name}${detail}" aria-label="${crops[type].name} +${preview.income[i]}${detail}">${icon(type)}<b>+${preview.income[i]}</b></span>`;
-    }).join('')}</div>
-      <p>${hint}</p>
-      ${bonus ? `<p class="reward">日终 · ${bonus}</p>` : ''}
-      <p class="total" aria-live="polite">${paid || bonus ? total + ' = ' : '预计 +'}${preview.total} 金币</p>`;
-  } else {
-    $('summary').innerHTML = options ?
-      `${seed ? `<div class="planted">${icon(seed)}<b>已种下${crops[seed].name}</b> · ${crops[seed].skill}</div>` : ''}
-      <p>点「下一天」按顺序收菜。${due === day ? '没选就直接交单。' : '没选就全部留到明天。'}</p>` :
-      `<p>最快还有 ${Math.min(...field.filter(Boolean).map(p => p.wait))} 天成熟。${due === day ? '今天仍需交单。' : ''}</p>`;
-  }
+  showHarvest(options);
   $('actions').innerHTML = '<button class="primary" id="collect">下一天</button>';
   $('collect').onclick = collect;
 }
+
+function showHarvest(options) {
+  const {rounds, count, pear, total} = preview;
+  const dual = rounds.length === 2;
+  const remaining = dailyLimit - count;
+  const current = routes[activeRound];
+  $('pickHint').textContent = current.length ? '再点本轮已选的菜可撤回' :
+    options ? '点选任意熟菜，安排顺序' : '切回已选的轮次可撤回';
+  $('prompt').textContent = count ? `收菜顺序 · ${count} 株` : options ? '从哪一株开始收？' : '今天还没有熟菜';
+  if (dual && (count || options)) {
+    $('prompt').innerHTML = `已选 ${count} / ${dailyLimit} 株 <small>${remaining ? '还可选 ' + remaining + ' 株' : '今日已选满'}</small>`;
+  }
+  if (!count && (!dual || !options)) {
+    $('summary').innerHTML = options ?
+      `${seed ? `<div class="planted">${icon(seed)}<b>已种下${crops[seed].name}</b> · ${crops[seed].skill}</div>` : ''}
+      <p>点「下一天」按顺序收菜。${day % daysPerOrder === 0 ? '没选就直接交单。' : '没选就全部留到明天。'}</p>` :
+      `<p>最快还有 ${Math.min(...field.filter(Boolean).map(p => p.wait))} 天成熟。${day % daysPerOrder === 0 ? '今天仍需交单。' : ''}</p>`;
+    return;
+  }
+
+  const cards = rounds.map((r, k) => {
+    const n = r.route.length;
+    const bonus = r.rewards.map(v => `${crops[v.type].name} +${v.amount}`).join('、');
+    const chain = r.route.map((i, j) => {
+      const type = field[i].type;
+      const detail = r.echoes[j].length ? ` · 复售 +${r.income[i] - r.prices[j]}` : '';
+      return `<span title="${crops[type].name}${detail}" aria-label="${crops[type].name} +${r.income[i]}${detail}">${icon(type)}<b>+${r.income[i]}</b></span>`;
+    }).join('');
+    const row = `<span class="chain${n > 7 ? ' long' : ''}">${chain}</span>`;
+    const reward = bonus ? `<span class="reward">日终 · ${bonus}</span>` : '';
+    if (!dual) {
+      const hint = r.multiplier > 1 ? '已选满 5 株，收益翻倍！' :
+        options ? '按选中顺序收菜，满 5 株翻倍' : '只收选中的菜，其余留在地里';
+      return `${row}<p>${hint}</p>${reward}`;
+    }
+    const name = k ? '第二轮' : '第一轮';
+    const empty = !remaining ? '今日已选满，本轮留空' : k !== activeRound ? '点此切换，可提前分轮' :
+      options ? '点田里的熟菜加入本轮' : '本轮暂无可收的菜';
+    return `<div class="basket">
+      <label>
+        <span class="basket-head">
+          <input type="radio" name="round" value="${k}" aria-label="${name}" ${activeRound === k ? 'checked' : ''}>
+          <b>${name}</b><span>${n} 株</span>
+          ${r.multiplier > 1 ? `<em>${n === 4 ? '椰子' : '满篮'} ×2</em>` : ''}
+          <strong><i class="coin"></i>${r.total}</strong>
+        </span>
+        ${n ? row : `<span class="empty">${empty}</span>`}
+      </label>
+      ${r.rewards.length > 1 ? `<details class="reward"><summary>日终 +${r.bonus} · 明细</summary>${bonus}</details>` : reward}
+    </div>`;
+  }).join('');
+  const parts = dual ? rounds.filter(r => r.route.length).map(r => r.total) :
+    [rounds[0].subtotal + (rounds[0].multiplier > 1 ? ' × 2' : '')];
+  if (!dual && rounds[0].bonus) parts.push(rounds[0].bonus);
+  if (pear) parts.push('2（梨）');
+  const detail = parts.length > 1 || (!dual && rounds[0].multiplier > 1) ? parts.join(' + ') + ' = ' : '预计 +';
+  $('summary').innerHTML = `${cards}<p class="total" aria-live="polite">${detail}${total} 金币</p>`;
+}
+
+$('summary').onchange = event => {
+  if (!field || busy || event.target.name !== 'round') return;
+  activeRound = Number(event.target.value);
+  render();
+  $('summary').querySelector(':checked').focus({preventScroll: true});
+};
 
 function bounce(el, from) {
   if (!reduceMotion.matches) el.animate({scale: [from, 1.16, .96, 1]}, {duration: 340, easing: 'ease-out'});
@@ -268,11 +308,23 @@ function place(i, type) {
 
 function pickCell(i, tap = false) {
   if (!field || busy || plots[i].disabled) return;
-  if (i === route.at(-1)) {
-    if (!tap) return;
-    route.pop();
-  } else route.push(i);
+  const before = preview;
+  const route = routes[activeRound].slice();
+  const n = route.indexOf(i);
+  if (n >= 0 && !tap) return; // 划过已选作物不会撤回。
+  if (n >= 0) route.splice(n, 1);
+  else route.push(i);
+  routes[activeRound] = route;
   render();
+  if (n >= 0 && before.count - preview.count > 1) {
+    $('pickHint').hidden = false;
+    $('pickHint').textContent = `撤回催熟，另有 ${before.count - preview.count - 1} 株未熟已移出`;
+  } else if (n < 0 && before.total > preview.total) {
+    const prior = before.rounds[activeRound];
+    const reason = prior.rewards.some(r => r.type === 'pineapple') ? '菠萝三株奖失效' :
+      field[route.at(-2)]?.type === 'orange' && route.length <= 4 ? '橙子压轴失效' : '留熟奖励减少';
+    $('pickHint').textContent = `${reason}，少赚 ${before.total - preview.total}，再点撤回`;
+  }
   bounce(plots[i].querySelector('.veg'), .86);
 }
 
@@ -367,10 +419,11 @@ for (const host of [$('choices'), board]) {
 
 async function collect() {
   if (!field || busy || drag?.active) return;
-  if (!route.length || reduceMotion.matches) return finish(preview);
+  if (!preview.count || reduceMotion.matches) return finish(preview);
   busy = true;
   $('help').disabled = true;
   board.inert = true;
+  $('summary').inert = true;
   $('pickHint').hidden = true;
   $('note').textContent = '再点「下一天」可跳过动画';
   $('prompt').textContent = '正在收菜…';
@@ -390,18 +443,22 @@ async function collect() {
   const fx = await effects;
   if (!fx || preview !== result) return done();
 
-  const steps = route.map((i, n) => ({
-    cell: plots[i], type: field[i].type,
+  const items = $('summary').querySelectorAll('.chain > span');
+  const radios = $('summary').querySelectorAll('input[name=round]');
+  const steps = result.rounds.flatMap((r, k) => r.route.map((i, n) => ({
+    cell: plots[i], type: field[i].type, round: k, number: n + 1,
     growth: result.growth[i]?.map(j => plots[j]),
-    echoes: result.echoes[n],
-    income: result.income[i] * result.multiplier
-  }));
+    echoes: r.echoes[n].map(from => from + (k ? result.rounds[0].route.length : 0)),
+    multiplier: r.multiplier, income: r.income[i] * r.multiplier
+  })));
   try {
     stop = fx.play(steps, {
-      multiplier: result.multiplier,
       pick(n) {
-        $('prompt').textContent = `正在收菜 · ${n + 1} / ${steps.length}`;
-        document.querySelector('.chain').children[n].classList.add('sold');
+        const {round, number} = steps[n];
+        if (number === 1 && radios.length) radios[round].checked = true;
+        const label = routes.length > 1 ? `第 ${round + 1} 轮` : '正在收菜';
+        $('prompt').textContent = `${label} · ${number} / ${routes[round].length}`;
+        items[n].classList.add('sold');
         steps[n].cell.classList.add('pop');
       },
       credit(n) {
@@ -410,7 +467,7 @@ async function collect() {
         bounce($('score'), 1.4);
       },
       payout() {
-        if (result.bonus) {
+        if (balance !== score + result.total) {
           displayScore(score + result.total);
           bounce($('score'), 1.4);
         }
@@ -428,10 +485,11 @@ async function collect() {
 function finish(result) {
   score += result.total;
   garden = result.next;
-  receipts.push({count: route.length, total: result.total});
+  receipts.push({count: result.count, total: result.total});
   if (result.total) bounce($('score'), 1.4);
   busy = false;
   board.inert = false;
+  $('summary').inert = false;
   $('help').disabled = false;
   const due = day % daysPerOrder === 0;
   const success = score >= goal.max;
@@ -445,7 +503,7 @@ function finish(result) {
 
   ended = true;
   seed = field = preview = null;
-  route = [];
+  routes = [];
   save();
   showField();
   displayScore(score);

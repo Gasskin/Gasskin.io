@@ -151,12 +151,12 @@ export function play(steps, events) {
   }
 
   let start = 0;
-  steps.forEach(({type, income, growth, echoes}, n) => {
+  steps.forEach(({type, income, growth, echoes, round, multiplier}, n) => {
     const pos = positions[n];
-    const next = positions[n + 1];
-    const boosted = steps[n - 1]?.type === 'pepper';
+    const next = steps[n + 1]?.round === round ? positions[n + 1] : null;
+    const boosted = steps[n - 1]?.round === round && steps[n - 1].type === 'pepper';
     const echo = echoes.length > 0;
-    const targets = steps[n + 1]?.echoes || [];
+    const targets = next ? steps[n + 1].echoes : [];
     const interval = type === 'pepper' || targets.length ? 550 : Math.max(300, 500 - n * 55);
     cues.push({time: start, run: () => events.pick(n)});
     // 蓄力、离地、停顿，最后收缩成金币。
@@ -202,9 +202,14 @@ export function play(steps, events) {
       label(target, start + 370, '催熟', 0xc9ff83, .55);
     }
     if (next) start += interval;
+    else if (n < steps.length - 1) {
+      // 两轮共享一次演出，间隔一拍。首尾技能和翻倍只作用在当前轮。
+      label(center, start + 525, multiplier > 1 ? '第一轮 ×2' : '第二轮', 0xffe66d, .65);
+      start += 1050;
+    }
   });
   cues.push({time: start + 1150, run: events.payout});
-  if (events.multiplier > 1) label(center, start + 1100, '丰收 ×' + events.multiplier, 0xffe66d, .65);
+  if (steps.at(-1).multiplier > 1) label(center, start + 1100, '丰收 ×2', 0xffe66d, .65);
   burst(center, start + 1150, paper, true);
   cues.sort((a, b) => a.time - b.time);
   const began = performance.now();
