@@ -170,7 +170,15 @@ progress::-moz-progress-bar { background: var(--fill); border-radius: 99px; }
   filter: none;
 }
 #shovel:disabled { pointer-events: none; }
-#shovel > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* 纸片按菜园大小缩放，和点击区域共用入土点。 */
+#shovel > svg {
+  position: absolute;
+  left: 0;
+  top: 80%;
+  translate: 0 -80%;
+  width: 100%;
+  height: min(100%, 17cqi);
+}
 #shovel .earth { filter: drop-shadow(0 2px 1px #60350952); }
 /* 只裁掉地面以下的部分，拔起和拖动时露出完整铲尖。 */
 #shovel .spade { overflow: visible; clip-path: inset(-40% -50% 18%); }
@@ -185,7 +193,7 @@ progress::-moz-progress-bar { background: var(--fill); border-radius: 99px; }
 @media (prefers-reduced-motion: no-preference) {
   #shovel .spade g { transition: transform .2s ease-out; }
 }
-#shovel[aria-pressed=true] .spade g { transform: translateY(-24px) rotate(10deg); }
+#shovel[aria-pressed=true] .spade g { transform: translate(-15px, -24px); }
 #shovel.lifted .spade { visibility: hidden; }
 /* Orthographic projection. Undo it on the plants to keep them upright. */
 #board {
