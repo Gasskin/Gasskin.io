@@ -1,5 +1,6 @@
 const $ = id => document.getElementById(id);
 const board = $('board');
+const cropTip = $('cropTip');
 const dialog = document.querySelector('dialog');
 const goal = document.querySelector('progress');
 const finalDay = orders.length * daysPerOrder;
@@ -43,16 +44,21 @@ function describe(text) {
     .replace(/基础售价|售价|半价|全价/g, '<span class="reminder">$&</span>');
 }
 
+function cardFace(type, price, wait, skillId) {
+  const c = crops[type];
+  const ripen = wait ? `<span class="ripen">${wait === 1 ? '明天' : '后天'}成熟</span>` : '';
+  return `${icon(type)}<span class="copy">
+    <strong>${c.name}<small><i class="coin"></i>${price}</small>${ripen}</strong>
+    <span class="desc" id="${skillId}">${describe(c.skill)}</span>
+  </span>`;
+}
+
 function showCards() {
   $('choices').innerHTML = hand.map(t => {
     const c = crops[t];
-    const wait = c.wait ? `<span class="ripen">${c.wait === 1 ? '明天' : '后天'}成熟</span>` : '';
-    return `<button class="seed" data-type="${t}" data-grade="${c.grade}"
+    return `<button class="seed crop-card" data-type="${t}" data-grade="${c.grade}"
         aria-describedby="skill-${t}" aria-label="${c.name}，${c.price} 金币，品质${'白绿蓝紫橙'[c.grade - 1]}${c.wait ? '，' + c.wait + ' 天后成熟' : ''}">
-      ${icon(t)}<span class="copy">
-        <strong>${c.name}<small><i class="coin"></i>${c.price}</small>${wait}</strong>
-        <span class="desc" id="skill-${t}">${describe(c.skill)}</span>
-      </span></button>`;
+      ${cardFace(t, c.price, c.wait, 'skill-' + t)}</button>`;
   }).join('');
 }
 
@@ -140,7 +146,66 @@ const plots = Array.from({length: side * side}, (_, i) => {
   return cell;
 });
 
+// 地块和队列都按同一株读取预览，保留成长后的售价、催熟进度与复售收入。
+function plotInfo(i) {
+  const p = (field || garden)[i];
+  const k = preview?.rounds.findIndex(r => r.route.includes(i)) ?? -1;
+  const round = preview?.rounds[k];
+  const n = round?.route.indexOf(i) ?? -1;
+  const wait = round ? 0 : preview?.rounds[activeRound].wait[i] ?? p?.wait;
+  const price = round ? round.prices[n] : p?.price;
+  const resale = round ? round.income[i] - price : 0;
+  return {p, k, n, wait, price, resale};
+}
+
+let tipTimer;
+function hideCropTip() {
+  clearTimeout(tipTimer);
+  cropTip.hidden = true;
+}
+
+function showCropTip(anchor) {
+  const {p, k, n, price, wait, resale} = plotInfo(Number(anchor.dataset.cell));
+  if (!p || busy || drag || dialog.open || !anchor.isConnected) return;
+  cropTip.dataset.grade = crops[p.type].grade;
+  cropTip.innerHTML = cardFace(p.type, price, wait, 'tip-skill');
+  if (n >= 0) {
+    cropTip.querySelector('.copy').insertAdjacentHTML('beforeend',
+      `<span class="tip-detail">第 ${k + 1} 轮 · 第 ${n + 1} 株${resale ? `<b>复售 +${resale}</b>` : ''}</span>`);
+  }
+  const box = anchor.getBoundingClientRect();
+  const top = Math.min(box.top, anchor.querySelector('.veg').getBoundingClientRect().top);
+  const center = box.left + box.width / 2;
+  cropTip.hidden = false;
+  const {offsetWidth: width, offsetHeight: height} = cropTip;
+  const left = Math.max(12, Math.min(center - width / 2, document.documentElement.clientWidth - width - 12));
+  const below = top < height + 24 && innerHeight - box.bottom > top;
+  const y = below ? box.bottom + 15 : top - height - 15;
+  cropTip.classList.toggle('below', below);
+  cropTip.style.left = left + 'px';
+  cropTip.style.top = Math.max(10, Math.min(y, innerHeight - height - 14)) + 'px';
+  cropTip.style.setProperty('--anchor', center - left + 'px');
+}
+
+const game = document.querySelector('.game');
+game.addEventListener('pointerenter', event => {
+  if (event.pointerType !== 'mouse' || event.buttons || !event.target.hasAttribute('data-cell')) return;
+  hideCropTip();
+  tipTimer = setTimeout(() => showCropTip(event.target), 180);
+}, true);
+game.addEventListener('pointerleave', event => {
+  if (event.target.hasAttribute('data-cell')) hideCropTip();
+}, true);
+game.addEventListener('focusin', event => {
+  if (event.target.matches('[data-cell]:focus-visible')) showCropTip(event.target);
+});
+game.addEventListener('focusout', hideCropTip);
+document.addEventListener('pointerdown', hideCropTip, true);
+document.addEventListener('keydown', event => { if (event.key === 'Escape') hideCropTip(); });
+for (const event of ['blur', 'scroll', 'resize']) window.addEventListener(event, hideCropTip);
+
 function showField() {
+  hideCropTip();
   const order = orders[orderIndex()];
   board.style.setProperty('--cols', order.cols);
   board.style.setProperty('--rows', order.rows);
@@ -154,25 +219,19 @@ function showField() {
       cell.replaceChildren();
       return;
     }
-    const p = (field || garden)[i];
-    const k = preview?.rounds.findIndex(r => r.route.includes(i)) ?? -1;
-    const n = k < 0 ? -1 : routes[k].indexOf(i);
-    const wait = n >= 0 ? 0 : field ? preview.rounds[activeRound].wait[i] : p?.wait;
+    const {p, k, n, wait, price, resale} = plotInfo(i);
     const ready = field && n < 0 && wait === 0 && preview.count < dailyLimit;
     const badge = n >= 0 ? n + 1 : p && field && p !== garden[i] ? '新' : '';
-    const label = p ? crops[p.type].name + (wait ? `，还要 ${wait} 天成熟` : `，售价 ${p.price} 金币`) : '空地';
-    let title = label;
+    let label = p ? crops[p.type].name + (wait ? `，还要 ${wait} 天成熟` : `，售价 ${price} 金币`) : '空地';
     if (n >= 0) {
-      const r = preview.rounds[k];
-      const resale = r.income[i] - r.prices[n];
-      title = `第 ${k + 1} 轮第 ${n + 1} 株 · ${crops[p.type].name} 售价 ${r.prices[n]}` +
-        (resale ? `，复售收入 +${resale}` : '') + (k === activeRound ? ' · 点击撤回' : '');
+      label = `第 ${k + 1} 轮第 ${n + 1} 株 · ${label}` + (resale ? `，复售收入 +${resale}` : '') +
+        (k === activeRound ? ' · 点击撤回' : '');
     } else if (!field && !ended && !seed) {
-      if (moveFrom !== null) title += i === moveFrom ? ' · 取消换位' : p ? ' · 互换位置' : ' · 移到这里';
-      else if (p) title += ' · 点选或拖动换位';
+      if (moveFrom !== null) label += i === moveFrom ? ' · 取消换位' : p ? ' · 互换位置' : ' · 移到这里';
+      else if (p) label += ' · 点选或拖动换位';
     }
-    cell.title = p ? title + ' · ' + crops[p.type].skill.replace(/<\/?b>/g, '') : title;
-    cell.setAttribute('aria-label', `第${Math.floor(i / side) + 1}行第${i % side + 1}列，${cell.title}`);
+    if (p) label += ' · ' + crops[p.type].skill.replace(/<\/?b>/g, '');
+    cell.setAttribute('aria-label', `第${Math.floor(i / side) + 1}行第${i % side + 1}列，${label}`);
     cell.disabled = ended || (field ? !ready && k !== activeRound : !seed && !p && moveFrom === null);
     if (ready) options++;
     cell.className = ['plot', wait && 'growing', ready && 'ready', n >= 0 && 'marked',
@@ -328,7 +387,7 @@ function showHarvest(options) {
     const chain = r.route.map((i, j) => {
       const type = field[i].type;
       const detail = r.echoes[j].length ? ` · 复售收入 +${r.income[i] - r.prices[j]} 金币` : '';
-      return `<span title="${crops[type].name}${detail}" aria-label="${crops[type].name} +${r.income[i]}${detail}">${icon(type)}<b>+${r.income[i]}</b></span>`;
+      return `<span data-cell="${i}" aria-label="${crops[type].name} +${r.income[i]}${detail}">${icon(type)}<b>+${r.income[i]}</b></span>`;
     }).join('');
     const row = `<span class="chain${n > 7 ? ' long' : ''}">${chain}</span>`;
     const tags = [];

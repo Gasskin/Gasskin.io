@@ -73,7 +73,7 @@ button:focus-visible { outline: 4px solid #156dbb; outline-offset: 2px; }
 }
 button:enabled:active { transform: translateY(2px); }
 main { position: relative; container-type: inline-size; width: min(96%, 1460px, max(770px, 145svh)); padding: 6px 0 14px; }
-header, .order, .goal > div, .game, h1, #actions, form, .seed, .line, ol, li {
+header, .order, .goal > div, .game, h1, #actions, form, .crop-card, .line, ol, li {
   display: flex;
   align-items: center;
 }
@@ -427,13 +427,13 @@ h2 { font-size: 1.37em; margin: .7em 0 .45em; }
 #explain svg { width: 1.35em; }
 #explain:not([hidden]) + #prompt { font-size: 1em; margin: 0; }
 #choices { flex: 1; display: grid; gap: max(10px, 1.04cqi); grid-auto-rows: 1fr; }
-/* 只在选择卡上叠彩色卡纸。选中时另加勾和外轮廓，保留原底色。 */
-.seed[data-grade="1"] { --stock: #fffefa; --edge: #c0b6a1; }
-.seed[data-grade="2"] { --stock: #c7ec9f; --edge: #69a84a; }
-.seed[data-grade="3"] { --stock: #b1defd; --edge: #579cd3; }
-.seed[data-grade="4"] { --stock: #dfc5ff; --edge: #9966cb; }
-.seed[data-grade="5"] { --stock: #ffc077; --edge: #e47726; }
-.seed {
+/* 选苗与悬浮查看共用卡纸，田里的贴纸始终保持原色。 */
+.crop-card[data-grade="1"] { --stock: #fffefa; --edge: #c0b6a1; }
+.crop-card[data-grade="2"] { --stock: #c7ec9f; --edge: #69a84a; }
+.crop-card[data-grade="3"] { --stock: #b1defd; --edge: #579cd3; }
+.crop-card[data-grade="4"] { --stock: #dfc5ff; --edge: #9966cb; }
+.crop-card[data-grade="5"] { --stock: #ffc077; --edge: #e47726; }
+.crop-card {
   position: relative;
   background-color: var(--stock);
   background-image: linear-gradient(135deg, #ffffff70, transparent 55%, #ffffff29), url(paper.webp);
@@ -447,7 +447,7 @@ h2 { font-size: 1.37em; margin: .7em 0 .45em; }
   gap: .42em;
   padding: .28em .65em .28em .35em;
 }
-.seed::before {
+.crop-card::before {
   content: '';
   position: absolute;
   inset: 4px;
@@ -456,7 +456,7 @@ h2 { font-size: 1.37em; margin: .7em 0 .45em; }
   opacity: .64;
   pointer-events: none;
 }
-.seed .veg { width: 27%; filter: drop-shadow(0 3px 2px #562f136b); }
+.crop-card .veg { width: 27%; filter: drop-shadow(0 3px 2px #562f136b); }
 .seed[aria-pressed=true] { outline: 3px solid var(--leaf); outline-offset: 1px; }
 .seed[aria-pressed=true]::after {
   content: '✓';
@@ -473,9 +473,9 @@ h2 { font-size: 1.37em; margin: .7em 0 .45em; }
   border-radius: 50%;
   box-shadow: 0 2px 2px #47250055;
 }
-.seed strong { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; font-size: 1.19em; }
+.crop-card strong { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; font-size: 1.19em; }
 .ripen { font-size: max(12px, .7em); color: var(--leaf); white-space: nowrap; }
-.seed small { font-size: .77em; padding: .02em .44em; color: #613611; background: #fff7dc; border-radius: 1em; box-shadow: 0 1px 2px #7a4d2147; }
+.crop-card small { font-size: .77em; padding: .02em .44em; color: #613611; background: #fff7dc; border-radius: 1em; box-shadow: 0 1px 2px #7a4d2147; }
 .copy { min-width: 0; }
 .desc { display: block; font-size: clamp(12px, 1.32cqi, 20px); line-height: 1.45; font-weight: 500; margin-top: .18em; text-wrap: balance; }
 .desc .phrase { display: inline-block; max-width: 100%; vertical-align: top; }
@@ -483,6 +483,47 @@ h2 { font-size: 1.37em; margin: .7em 0 .45em; }
 .desc .term { color: #00545e; font-weight: 700; white-space: nowrap; }
 .desc .reminder { color: #774100; font-weight: 600; white-space: nowrap; }
 .desc b { color: #9c2313; font-weight: 800; white-space: nowrap; }
+#cropTip {
+  position: fixed;
+  z-index: 5;
+  pointer-events: none;
+  width: clamp(320px, 30.5vw, 430px);
+  max-width: calc(100% - 24px);
+  padding: .6em .9em .6em .45em;
+  font-size: clamp(16px, 1.45vw, 22px);
+  filter: drop-shadow(0 .35em .38em #38210f47);
+  transform-origin: var(--anchor) bottom;
+}
+#cropTip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: clamp(24px, var(--anchor), 100% - 24px);
+  translate: -50% 0;
+  border: 11px solid transparent;
+  border-width: 10px 11px 0;
+  border-top-color: var(--stock);
+  filter: drop-shadow(0 3px var(--edge));
+}
+#cropTip.below { transform-origin: var(--anchor) top; }
+#cropTip.below::after { top: auto; bottom: 100%; rotate: 180deg; filter: drop-shadow(0 2px var(--edge)); }
+#cropTip .copy { flex: 1; }
+#cropTip .desc { font-size: .9em; }
+.tip-detail {
+  display: flex;
+  justify-content: space-between;
+  gap: .35em;
+  border-top: 1px dashed var(--edge);
+  margin-top: .38em;
+  padding-top: .3em;
+  font-size: .78em;
+  font-weight: 700;
+}
+.tip-detail b { color: #00545e; }
+@media (prefers-reduced-motion: no-preference) {
+  #cropTip:not([hidden]) { animation: peek .14s ease-out; }
+  @keyframes peek { from { opacity: 0; scale: .94; } }
+}
 #actions, form { gap: 10px; justify-content: center; margin-top: 1.15em; }
 #actions p { font-size: .91em; font-weight: bold; padding: .55em 0; color: var(--leaf); text-align: center; }
 #actions button { flex: 1; padding: .45em .3em; }
