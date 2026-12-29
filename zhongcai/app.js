@@ -530,7 +530,7 @@ function uproot(i) {
   body.className = 'uproot';
   body.innerHTML = `<div class="crop-card" data-grade="${crops[p.type].grade}">
     ${cardFace(p.type, p.price, p.wait, 'uproot-skill')}</div>
-    铲除后无法恢复，也不会获得金币。今天仍可种菜。`;
+    <span>铲除无法撤销，</span><span>也不会获得金币。</span><span>今天仍可种菜。</span>`;
   popup('确定铲除这株蔬果？', body, '确认铲除', () => {
     garden[i] = null;
     digging = false;

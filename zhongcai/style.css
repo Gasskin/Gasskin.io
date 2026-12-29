@@ -460,9 +460,9 @@ h2 { font-size: 1.37em; margin: .7em 0 .45em; }
   box-shadow: inset 0 1px 1px #ffdfb78c, 0 2px #782d14, 0 4px 5px #773d1745;
 }
 #shovel[aria-pressed=true] { outline: 2px solid #ffbf50; outline-offset: 2px; cursor: pointer; }
-#shovel[aria-pressed=true] svg { rotate: -18deg; }
-#prompt:not(:empty) + #shovel { padding-inline: .42em; }
-#prompt:not(:empty) + #shovel span { display: none; }
+#shovel[aria-pressed=true] svg { rotate: -18deg; filter: drop-shadow(0 0 1px #fff5d3) drop-shadow(0 1px 0 #fff5d3); }
+.game:has(.seed[aria-pressed=true]) #shovel { padding-inline: .42em; }
+.game:has(.seed[aria-pressed=true]) #shovel span { display: none; }
 #choices { flex: 1; display: grid; gap: max(10px, 1.04cqi); grid-auto-rows: 1fr; }
 /* 选苗与悬浮查看共用卡纸，田里的贴纸始终保持原色。 */
 .crop-card[data-grade="1"] { --stock: #fffefa; --edge: #c0b6a1; }
@@ -625,7 +625,8 @@ dialog { width: min(92%,480px); max-height: 82svh; padding: 22px; color: inherit
 dialog::backdrop { background: #1a331f80; }
 dialog h2 { margin-top: 0; }
 dialog[open] { display: flex; flex-direction: column; }
-.uproot { padding: 2px; text-wrap: pretty; }
+.uproot { padding: 2px; text-wrap: balance; }
+.uproot > span { display: inline-block; }
 .uproot .crop-card { padding: .55em .9em .55em .4em; margin-bottom: 1em; }
 .uproot .desc { font-size: .9em; }
 #message { overflow-y: auto; overscroll-behavior: contain; }
