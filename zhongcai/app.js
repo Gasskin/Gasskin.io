@@ -6,7 +6,7 @@ const finalDay = orders.length * daysPerOrder;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const saveKey = 'zhongcai:orders:v1';
 let effects;
-let day, score, garden, hand, seed, field, route, preview, busy, receipts, moveFrom, moved, ended;
+let day, score, garden, hand, seed, field, route, preview, busy, receipts, ended;
 
 function newGame() {
   day = 1;
@@ -24,7 +24,7 @@ function orderIndex() {
 
 function deal() {
   hand = drawSeeds(orders[orderIndex()]);
-  seed = field = moved = moveFrom = null;
+  seed = field = null;
   route = [];
   showCards();
   render();
@@ -54,7 +54,7 @@ function save() {
   try {
     if (ended) return localStorage.removeItem(saveKey);
     const spot = field ? field.findIndex((p, i) => p !== garden[i]) : null;
-    localStorage.setItem(saveKey, JSON.stringify({day, score, receipts, garden, hand, seed, spot, moved, route}));
+    localStorage.setItem(saveKey, JSON.stringify({day, score, receipts, garden, hand, seed, spot, route}));
   } catch { /* 存储不可用时仍可在当前页面完成一局。 */ }
 }
 
@@ -62,9 +62,8 @@ function resume() {
   try {
     const data = JSON.parse(localStorage.getItem(saveKey));
     if (!data) return newGame();
-    ({day, score, receipts, garden, hand, seed, moved, route} = data);
+    ({day, score, receipts, garden, hand, seed, route} = data);
     if (receipts.length !== day - 1 || garden.length !== side ** 2 || hand.length !== 3) return newGame();
-    moveFrom = null;
     field = data.spot === null ? null : garden.slice();
     if (field && data.spot >= 0) field[data.spot] = plant(seed);
     showCards();
@@ -89,7 +88,7 @@ function popup(title, body, ok, confirm) {
 $('help').onclick = () => {
   popup('疯狂菜园手册', `<p>${finalDay} 天，${orders.length} 张订单。每 ${daysPerOrder} 天交单，依次赚够 ${orders.map(o => o.goal).join('、')} 金币。菜和身价保留，金币从新订单重新累计。</p>
     <p><b>选苗</b>　底板品质从白、绿、蓝、紫到橙。点卡再点地，或直接拖种。没写天数就当天成熟。已有作物后可以跳过种植。</p>
-    <p><b>换位</b>　种菜前每天一次。先点田里的菜，再点空地移栽或点另一株互换，也可以拖动。第 6、11 天扩地。</p>
+    <p><b>菜地</b>　开局 3×3，第 6 天扩至 3×4，第 11 天扩至 4×4。种下后位置固定。在原地换种会失去旧株的成长。</p>
     <p><b>收菜</b>　点选或划过任意熟菜，最多 ${basketSize} 株。点队尾撤回。「下一天」确认结算，没选就留田。收后次日再熟，西瓜要两天。</p>
     <p><b>计价</b>　复售只复制售价，半价向下取整。满 5 株整篮翻倍，日终奖励另加。共边指地块共用一条边。</p>
     <details><summary>查看全部 ${Object.keys(crops).length} 种蔬果</summary>
@@ -114,7 +113,7 @@ function showField() {
   const order = orders[orderIndex()];
   board.style.setProperty('--cols', order.cols);
   board.style.setProperty('--rows', order.rows);
-  board.classList.toggle('planting', !field && (!!seed || moveFrom !== null));
+  board.classList.toggle('planting', !field && !!seed);
   board.classList.toggle('picking', !!field);
   let options = 0;
   plots.forEach((cell, i) => {
@@ -135,10 +134,9 @@ function showField() {
     if (n >= 0) cell.title = `第 ${n + 1} 株 · ${cell.title}`;
     if (tail) cell.title += ' · 点击撤回';
     cell.setAttribute('aria-label', `第${Math.floor(i / side) + 1}行第${i % side + 1}列，${cell.title}`);
-    cell.disabled = ended || (field ? !ready && !tail : !seed && (!!moved || (!p && moveFrom === null)));
+    cell.disabled = ended || (field ? !ready && !tail : !seed);
     if (ready) options++;
-    cell.className = ['plot', wait && 'growing', ready && 'ready', n >= 0 && 'marked',
-      tail && 'tail', moveFrom === i && 'moving', !field && !seed && !moved && p && 'movable'].filter(Boolean).join(' ');
+    cell.className = ['plot', wait && 'growing', ready && 'ready', n >= 0 && 'marked', tail && 'tail'].filter(Boolean).join(' ');
     if (!p) {
       cell.replaceChildren();
       return;
@@ -174,10 +172,9 @@ function render() {
   preview = field && harvest(field, route, day);
   const options = showField();
   const count = route.length;
-  const moving = moveFrom !== null;
-  $('pickHint').hidden = !moving && (!field || (!options && !count));
-  $('pickHint').textContent = moving ? '点空地移栽，点另一株互换' :
-    count ? (count === basketSize ? '菜篮已满，点最后一株撤回' : '再点最后一株可撤回') : '点选任意熟菜，安排顺序';
+  $('pickHint').hidden = !field || (!options && !count);
+  $('pickHint').textContent = count === basketSize ? '菜篮已满，点最后一株撤回' :
+    count ? '再点最后一株可撤回' : '点选任意熟菜，安排顺序';
   const yesterday = receipts.at(-1);
   $('note').textContent = yesterday ? `昨天收了 ${yesterday.count} 株，赚了 ${yesterday.total} 金币` :
     '收菜顺序由你定，满 5 株收益翻倍！';
@@ -196,23 +193,15 @@ function render() {
   if (!field) {
     const full = garden.every(Boolean);
     $('prompt').textContent = seed ? (full ? `点旧株换种${crops[seed].name}` : `点一块地种下${crops[seed].name}`) :
-      moving ? `移动${crops[garden[moveFrom].type].name} · 再点取消` : full ? '满田了，可换种或跳过' : '选一株，拖到地里';
+      full ? '满田了，可换种或跳过' : '选一株，拖到地里';
     for (const card of $('choices').children) card.setAttribute('aria-pressed', card.dataset.type === seed);
     if (!garden.some(Boolean)) {
       $('actions').innerHTML = seed ? '<p>再点一次卡片可取消选择</p>' : '<p>也可以先点菜苗，再点一块地</p>';
       return;
     }
-    const action = moved ? '<button id="undo">撤销换位</button>' : moving ? '<button id="cancelMove">取消换位</button>' :
-      seed ? '<p>再点卡片取消</p>' : '<p>点田里的菜换位</p>';
+    const action = seed ? '<p>再点卡片取消</p>' : '<p>种下后位置固定</p>';
     $('actions').innerHTML = action + '<button id="skip">跳过种植</button>';
-    if (moved) $('undo').onclick = () => {
-      const [a, b] = moved;
-      [garden[a], garden[b]] = [garden[b], garden[a]];
-      moved = null;
-      render();
-    };
-    if (moving) $('cancelMove').onclick = () => { moveFrom = null; render(); };
-    $('skip').onclick = () => { moveFrom = seed = null; field = garden; render(); };
+    $('skip').onclick = () => { seed = null; field = garden; render(); };
     return;
   }
 
@@ -265,7 +254,6 @@ function bounce(el, from) {
 function place(i, type) {
   if (field || busy || ended || plots[i].hidden) return;
   const apply = () => {
-    moveFrom = null;
     seed = type;
     field = garden.slice();
     field[i] = plant(type);
@@ -276,17 +264,6 @@ function place(i, type) {
   if (garden[i]) {
     popup(`换掉这株${crops[garden[i].type].name}？`, `旧株当前身价 ${garden[i].price}。改种${crops[type].name}后，旧株的成长会清空，也没有收获收益。`, '换种', apply);
   } else apply();
-}
-
-function movePlant(from, to) {
-  if (moved || field || !garden[from] || plots[to].hidden) return;
-  moveFrom = null;
-  if (from !== to) {
-    [garden[from], garden[to]] = [garden[to], garden[from]];
-    moved = [from, to];
-  }
-  render();
-  bounce(plots[to].querySelector('.veg'), .67);
 }
 
 function pickCell(i, tap = false) {
@@ -302,7 +279,6 @@ function pickCell(i, tap = false) {
 $('choices').onclick = event => {
   const card = event.target.closest('.seed');
   if (!card || field || busy) return;
-  moveFrom = null;
   seed = seed === card.dataset.type ? null : card.dataset.type;
   render();
 };
@@ -314,17 +290,13 @@ board.onclick = event => {
   const i = Number(cell.dataset.cell);
   if (field) pickCell(i, true);
   else if (seed) place(i, seed);
-  else if (moveFrom !== null) movePlant(moveFrom, i);
-  else if (garden[i] && !moved) {
-    moveFrom = i;
-    render();
-  }
 };
 
 // 移动超过阈值才开始拖放或连选，抬手不结算。
 let drag;
 function cellAt(event) {
-  return document.elementFromPoint(event.clientX, event.clientY)?.closest('.plot');
+  // 拖种和划选只认地块，避免前排贴纸伸入后排或地缝造成误选。
+  return document.elementsFromPoint(event.clientX, event.clientY).find(el => el.classList.contains('plot'));
 }
 
 function moveDrag(event) {
@@ -367,21 +339,20 @@ function endDrag(event) {
   ghost?.remove();
   source.classList.remove('lifted');
   target?.classList.remove('target');
-  board.classList.toggle('planting', !field && (!!seed || moveFrom !== null));
+  board.classList.toggle('planting', !field && !!seed);
   if (event.type !== 'pointerup' || busy) return;
   const cell = cellAt(event);
   if (!cell) return;
   const i = Number(cell.dataset.cell);
   if (type) place(i, type);
-  else if (field) pickCell(i);
-  else movePlant(Number(source.dataset.cell), i);
+  else pickCell(i);
 }
 
 for (const host of [$('choices'), board]) {
   host.onpointerdown = event => {
     const source = event.target.closest('button');
     if (!source || !event.isPrimary || event.button !== 0 || busy || drag?.active) return;
-    if (host === board && (source.disabled || (!field && (seed || !garden[source.dataset.cell])))) return;
+    if (host === board && (!field || source.disabled)) return;
     source.setPointerCapture(event.pointerId);
     drag = {host, source, type: source.dataset.type, id: event.pointerId, x: event.clientX, y: event.clientY};
   };
@@ -473,7 +444,7 @@ function finish(result) {
   }
 
   ended = true;
-  seed = field = moved = moveFrom = preview = null;
+  seed = field = preview = null;
   route = [];
   save();
   showField();

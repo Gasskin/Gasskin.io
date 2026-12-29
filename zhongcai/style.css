@@ -173,9 +173,9 @@ progress::-moz-progress-bar { background: #57922d; border-radius: 99px; }
   outline: 3px solid #fff9a6;
   background-color: #8bb83c;
 }
-.picking, .seed, .movable { touch-action: none; user-select: none; -webkit-touch-callout: none; }
-.seed, .movable { cursor: grab; }
-.seed.lifted, .plot.lifted .crop { opacity: .55; }
+.picking, .seed { touch-action: none; user-select: none; -webkit-touch-callout: none; }
+.seed { cursor: grab; }
+.seed.lifted { opacity: .55; }
 .ghost {
   position: fixed;
   left: 0;
@@ -185,7 +185,7 @@ progress::-moz-progress-bar { background: #57922d; border-radius: 99px; }
   pointer-events: none;
   z-index: 4;
 }
-.plot.target, .plot.moving { outline: 4px solid #fff; background-color: #86b630; }
+.plot.target { outline: 4px solid #fff; background-color: #86b630; }
 .picking .plot:disabled:not(.marked) .crop { opacity: .68; }
 .plot {
   position: relative;
