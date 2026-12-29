@@ -40,16 +40,7 @@
         <svg class="scenery" viewBox="0 0 1374 1145" aria-hidden="true" focusable="false">
           <defs>
             <image id="farm" href="farm.webp" width="1374" height="1145"/>
-            <linearGradient id="ashWood">
-              <stop stop-color="#ad5927"/><stop offset=".24" stop-color="#ffda88"/>
-              <stop offset=".65" stop-color="#e69a45"/><stop offset="1" stop-color="#91421d"/>
-            </linearGradient>
-            <linearGradient id="grip" x2="0" y2="1">
-              <stop stop-color="#ff9550"/><stop offset=".42" stop-color="#f35929"/><stop offset="1" stop-color="#b52e13"/>
-            </linearGradient>
-            <linearGradient id="steel" x2=".35" y2="1">
-              <stop stop-color="#d9f7f6"/><stop offset=".5" stop-color="#83becd"/><stop offset="1" stop-color="#35617c"/>
-            </linearGradient>
+            <image id="shovelSheet" href="shovel.webp" width="256" height="679"/>
             <!-- 按原图坐标裁出树冠。固定层保留树干、房子和围栏，接缝藏在枝叶下。 -->
             <clipPath id="still">
               <path clip-rule="evenodd" d="M0 0H1374V1145H0Z
@@ -116,29 +107,18 @@
           </g>
         </svg>
         <button id="shovel" type="button" aria-pressed="false" aria-label="铲除蔬果" disabled>
+          <!-- 同一张纸雕图的上下两片。拔铲时只移动上片，土堆在前面遮住铲尖。 -->
           <svg class="spade" viewBox="0 0 64 112" aria-hidden="true">
-            <g stroke-linejoin="round" stroke-linecap="round">
-              <rect x="27" y="22" width="10" height="54" rx="3" fill="url(#ashWood)" stroke="#87451e"/>
-              <path d="M33 35q-2 7 0 14m1 4v6" stroke="#994819" opacity=".35" fill="none"/>
-              <path fill="url(#grip)" stroke="#9d3718" stroke-width="1.5" fill-rule="evenodd"
-                d="M21 5H43Q47 5 47 10C47 22 38 23 38 30H26C26 23 17 22 17 10Q17 5 21 5ZM23 12Q23 16 30 22H34Q41 16 41 12Z"/>
-              <path d="M19 11Q19 7 22 7H41M24 19L21 15" fill="none" stroke="#ffbe73" stroke-width="2"/>
-              <path d="M16 71Q32 67 48 71V83Q48 98 32 105Q16 98 16 83Z" fill="url(#steel)" stroke="#354f5b" stroke-width="1.8"/>
-              <path d="M32 73L46 72V84Q45 96 32 103Z" fill="#265677" opacity=".45"/>
-              <path d="M19 74Q19 91 27 96M17 71L27 70" stroke="#ecffff" stroke-width="2" fill="none"/>
-              <path d="M26 63H38L36 80L32 86L28 80Z" fill="#447487" stroke="#345260"/>
-              <path d="M27 64H37M29 67L31 79" stroke="#abd9db" stroke-width="2"/>
-              <circle cx="32" cy="70" r="1.8" fill="#ffda7b"/>
+            <g>
+              <svg x="6" y="-2" width="52" height="106" viewBox="0 0 256 522">
+                <use href="#shovelSheet"/>
+              </svg>
             </g>
           </svg>
           <svg class="earth" viewBox="0 0 64 112" aria-hidden="true">
-            <ellipse cx="32" cy="92" rx="23" ry="5" fill="#472608" opacity=".35"/>
-            <path d="M10 93Q12 88 19 89Q22 83 29 88Q37 91 42 86Q48 85 49 90Q54 90 54 93Q34 100 10 93" fill="#84411c"/>
-            <path d="M12 91Q16 87 20 89Q23 83 29 88L27 91Q20 89 12 91M34 92Q43 82 49 90L44 89Z" fill="#ce7937"/>
-            <path d="M16 94Q7 93 5 85Q12 85 16 94M16 94Q11 87 15 80Q20 86 16 94" fill="#659326"/>
-            <path d="M14 91Q8 91 5 85Q10 85 14 91" fill="#acd542"/>
-            <ellipse cx="25" cy="98" rx="3" ry="2" fill="#b55e29"/>
-            <circle cx="44" cy="96" r="1.7" fill="#84411c"/>
+            <svg x="6" y="72" width="48" height="29" viewBox="0 524 256 155">
+              <use href="#shovelSheet"/>
+            </svg>
           </svg>
         </button>
         <p id="pickHint" hidden></p>

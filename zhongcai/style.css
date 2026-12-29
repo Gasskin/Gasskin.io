@@ -170,14 +170,14 @@ progress::-moz-progress-bar { background: var(--fill); border-radius: 99px; }
   filter: none;
 }
 #shovel:disabled { pointer-events: none; }
-#shovel svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#shovel > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 #shovel .earth { filter: drop-shadow(0 2px 1px #60350952); }
 /* 只裁掉地面以下的部分，拔起和拖动时露出完整铲尖。 */
 #shovel .spade { overflow: visible; clip-path: inset(-40% -50% 18%); }
 #shovel .spade g {
   transform-origin: 32px 90px;
   transform: rotate(-10deg);
-  filter: drop-shadow(1px 3px 2px #3e331469);
+  filter: drop-shadow(0 4px 2.5px #3e331456);
 }
 @media (hover: hover) {
   #shovel:enabled[aria-pressed=false]:hover .spade g { transform: rotate(-4deg); }
