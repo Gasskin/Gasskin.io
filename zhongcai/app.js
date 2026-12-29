@@ -149,12 +149,12 @@ $('restart').onclick = () => popup('重新开局？', '将清空本局进度，�
 $('catalog').onclick = () => {
   const title = document.createElement('span');
   title.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><use href="#album"/></svg>蔬果图鉴
-    <small id="catalog-count">${available.length} 种可抽取 · ${reserve.length} 种候补</small>`;
+    <small id="catalog-count">共 ${available.length} 种蔬果</small>`;
   const book = document.createElement('div');
   book.className = 'catalog';
   book.innerHTML = `
     <div class="catalog-filters" role="group" aria-label="按构筑筛选">
-      <button type="button" data-group="全部" aria-pressed="true">全部<small>${cropTypes.length}</small></button>
+      <button type="button" data-group="全部" aria-pressed="true">全部<small>${available.length}</small></button>
       ${cropGroups.map(([name, , types]) => `
         <button type="button" data-group="${name}" aria-pressed="false">
           ${icon(types[0])}${name}<small>${types.length}</small>

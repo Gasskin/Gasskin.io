@@ -65,12 +65,8 @@ const crops = {
 const cropTypes = Object.keys(crops);
 const fruitTypes = cropTypes.slice(6, 28);
 const produceTypes = cropTypes.slice(28);
-// 候补只退出新发牌，旧存档里的手牌、植株与技能仍然有效。
-const reserve = ['lemon', 'date', 'pomelo'];
-const available = cropTypes.filter(t => !reserve.includes(t));
-const grades = [1, 2, 3, 4, 5].map(g => available.filter(t => crops[t].grade === g));
 
-// 图鉴按主归属收录，同组从白到橙。发牌和贴纸仍使用原顺序。
+// 图鉴和新发牌共用这份名单。组内按品质排列，名单外的蔬果只兼容旧存档。
 const cropGroups = [
   ['复售', '让收过的蔬果再卖一次', ['garlic', 'cherry', 'plum', 'lychee', 'longan', 'pomegranate', 'kumquat', 'bayberry']],
   ['接力', '顺着相邻地块，换着品种收', ['strawberry', 'bell', 'pea', 'passion', 'blueberry', 'mango', 'dragon']],
@@ -79,9 +75,11 @@ const cropGroups = [
   ['短篮', '少收几株，单独凑一篮', ['orange', 'pineapple']],
   ['同种聚集', '把同品种的蔬果放在一轮收', ['corn']],
   ['催熟', '让生长中的蔬果提前成熟', ['carrot']],
-  ['通用', '补收入、放大售价或提前满篮', ['pepper', 'banana', 'coconut']],
-  ['候补', '暂不发放，旧存档中仍可使用', reserve]
+  ['通用', '补收入、放大售价或提前满篮', ['pepper', 'banana', 'coconut']]
 ];
+const available = cropGroups.flatMap(([, , types]) => types);
+// 同品质仍按贴纸顺序抽取，调整图鉴排序不影响发牌。
+const grades = [1, 2, 3, 4, 5].map(g => cropTypes.filter(t => crops[t].grade === g && available.includes(t)));
 
 function drawSeeds(order) {
   const hand = [];
