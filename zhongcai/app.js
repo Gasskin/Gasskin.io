@@ -32,7 +32,9 @@ function deal() {
 }
 
 function describe(text) {
-  return text.replace(/收获|本轮|成熟|催熟|相邻|接力|基础售价|售价|复售|半价|留田|收工奖励|满篮|交单日/g, '<span class="term">$&</span>');
+  return text
+    .replace(/收获|本轮|成熟|催熟|相邻|接力|复售|留田|收工奖励|满篮|交单日/g, '<span class="term">$&</span>')
+    .replace(/基础售价|售价|半价|全价/g, '<span class="reminder">$&</span>');
 }
 
 function showCards() {

@@ -8,14 +8,14 @@ const orders = [
   {goal: 1000, rows: 4, cols: 4, weights: [15, 15, 30, 28, 12]}
 ];
 
-// 按两张贴纸图的行列排列。技能关键词自动着色，b 标记效果和数值。
+// 按两张贴纸图的行列排列。关键词和提醒字自动着色，b 标记效果数值。
 const crops = {
   pepper:      {name: '辣椒', grade: 1, price: 2, skill: '收获时，下一次收获的售价 <b>×2</b>。'},
   cabbage:     {name: '白菜', grade: 1, price: 5, skill: '每次收获后，基础售价永久 <b>+2</b>。'},
   carrot:      {name: '胡萝卜', grade: 1, price: 4, skill: '收获时，为相邻的蔬果催熟 <b>1 天</b>。'},
   melon:       {name: '西瓜', grade: 1, price: 12, wait: 2, skill: '成熟后每留田 1 晚，售价 <b>+10</b>，最多 <b>+20</b>。'},
   corn:        {name: '玉米', grade: 1, price: 3, skill: '本轮每多收获 1 株玉米，所有玉米的售价 <b>+3</b>。'},
-  garlic:      {name: '大蒜', grade: 1, price: 2, skill: '收获时，按<b>全价</b>复售上一次收获的蔬果。'},
+  garlic:      {name: '大蒜', grade: 1, price: 2, skill: '收获时，按全价复售上一次收获的蔬果。'},
 
   strawberry:  {name: '草莓', grade: 1, price: 3, skill: '若与上一次收获的蔬果相邻，售价 <b>+6</b>。'},
   banana:      {name: '香蕉', grade: 1, price: 3, skill: '首次收获这株香蕉时，售价 <b>+4</b>。'},
