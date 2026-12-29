@@ -794,6 +794,8 @@ dialog:has(.catalog) .primary { padding: .4em 1em; }
 @media (max-width: 768px) {
   header { padding-top: 2px; }
   h1 { margin-left: 48px; }
+  /* 留出站点左上角菜单的位置。 */
+  dialog[open]:has(.catalog) { top: 42px; max-height: calc(100svh - 76px); }
 }
 @media (max-width: 700px) {
   body { align-items: start; }

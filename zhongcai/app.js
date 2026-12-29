@@ -42,7 +42,7 @@ function deal() {
 function describe(text) {
   return text
     .replace(/[^，]+，?/g, '<span class="phrase">$&</span>')
-    .replace(/不超过 \d+ 株|额外触发|\d+ (?:种蔬果|株玉米|次|步|晚|段|株)/g, '<span class="unit">$&</span>')
+    .replace(/(?:[上下第]一次|最近)收获|不超过 \d+ 株|额外触发|\d+ (?:种蔬果|株玉米|次|步|晚|段|株)/g, '<span class="unit">$&</span>')
     .replace(termPattern, '<span class="term">$&</span>')
     .replace(/基础售价|售价|半价|全价/g, '<span class="reminder">$&</span>');
 }
