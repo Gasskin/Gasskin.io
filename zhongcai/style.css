@@ -467,6 +467,9 @@ h2 { font-size: 1.37em; margin: .7em 0 .45em; }
 .basket .long b { font-size: .69em; }
 .basket .long span + span::before { display: none; }
 .basket .reward { display: block; text-align: center; margin-top: .2em; }
+.combo { display: flex; flex-wrap: wrap; gap: .22em .4em; justify-content: center; margin-top: .35em; font-size: max(12px, .8em); font-weight: bold; }
+.combo > span { background: #deefe5; color: #00545e; border-radius: 1em; padding: .08em .58em; }
+.combo .special { background: #ffdfa1; color: #77360e; }
 .chain { display: flex; gap: .18em; justify-content: center; margin: .5em 0 1em; }
 .chain > span { flex: 1; min-width: 0; max-width: 4em; text-align: center; position: relative; }
 .chain .veg { display: block; width: 100%; }
@@ -479,6 +482,7 @@ h2 { font-size: 1.37em; margin: .7em 0 .45em; }
 .line strong { margin-left: auto; color: var(--leaf); }
 #summary .line { font-size: .94em; padding: .1em 0; }
 #summary p { margin: .5em 0; font-size: .94em; }
+#summary .growth { color: #805015; font-weight: bold; font-size: max(12px, .86em); text-wrap: balance; }
 #summary .reward { font-size: .86em; font-weight: bold; color: #945114; }
 #summary .total { color: var(--leaf); font-size: 1.25em; font-weight: 900; border-top: 2px dashed #d9bc7e; padding-top: 8px; margin-bottom: 0; }
 #note { margin: .35em auto 0; text-align: center; width: fit-content; border-radius: 2em; padding: .38em 1.3em; font-size: clamp(14px, 1.75cqi, 25px); color: #fffce5; font-weight: bold; }
@@ -521,7 +525,7 @@ dialog:has(.keywords) .primary { min-width: 8em; }
 }
 @media (max-width: 700px) {
   body { align-items: start; }
-  main { width: min(96%, 480px); padding: clamp(5px, 50svh - 395px, 28px) 0 16px; }
+  main { width: min(96%, 480px); padding: clamp(5px, 50svh - 425px, 28px) 0 16px; }
   header { flex-wrap: wrap; gap: 9px; margin: 0 3% 15px; }
   h1 { font-size: clamp(22px, 6.5cqi, 28px); }
   #restart { order: 0; margin-left: auto; padding: 6px 13px; font-size: 14px; }
@@ -530,7 +534,7 @@ dialog:has(.keywords) .primary { min-width: 8em; }
   .goal { font-size: clamp(10px, 3.1cqi, 13px); padding-left: 8px; }
   .goal > div { gap: 3px; }
   .game { flex-direction: column; gap: 15px; }
-  .field { width: min(100%, clamp(304px, 120svh - 560px, 480px)); }
+  .field { width: min(100%, clamp(280px, 120svh - 580px, 480px)); }
   .plot .veg { width: 91%; bottom: 31%; left: 4.5%; }
   .plot small, .badge { top: 56%; }
   .panel { margin: 0; width: 93%; padding: 10px; border-radius: 15px; }
@@ -563,11 +567,11 @@ dialog:has(.keywords) .primary { min-width: 8em; }
   .basket .empty { padding: .45em 0; }
   .basket + .basket { margin-top: 7px; }
   #summary .basket .reward { font-size: 12px; margin: 0; }
-  #summary .chain + p { font-size: 12px; margin: 0; }
+  #summary :is(.chain, .combo) + p { font-size: 12px; margin: 0; }
   #summary p { margin: 4px 0; }
   #summary .total { font-size: 16px; padding-top: 4px; margin-bottom: 0; }
 }
-@media (max-width: 700px) and (max-height: 710px) {
+@media (max-width: 700px) and (max-height: 750px) {
   header { margin-bottom: 12px; gap: 7px; }
   .order { padding-block: 5px; }
   .panel { padding: 7px 8px; }
@@ -578,9 +582,17 @@ dialog:has(.keywords) .primary { min-width: 8em; }
   .seed .veg { width: 42px; }
   .seed { padding: 1px 4px 3px; }
   #summary .total { padding-top: 3px; }
+  .panel:has(#collect):has(.total) {
+    display: grid;
+    grid-template-columns: 1fr 5.4em;
+    align-items: center;
+  }
+  .panel:has(#collect) #summary:has(.total) { display: contents; }
+  .panel ol, .panel .prompt-row, .panel:has(#collect) #summary > :not(.total) { grid-column: 1 / -1; }
+  .panel:has(#collect) .total { font-size: 14px; border: none; }
 }
-@media (max-width: 700px) and (max-height: 830px),
-       (max-width: 700px) and (max-height: 900px) and (min-aspect-ratio: 1/2) {
+@media (max-width: 700px) and (max-height: 940px),
+       (max-width: 979px) and (max-height: 620px) {
   /* 小屏把顺序放在轮次与收入之间，单株收益仍在田里显示。 */
   .basket {
     display: grid;
@@ -600,10 +612,15 @@ dialog:has(.keywords) .primary { min-width: 8em; }
   .basket .chain b, .basket .chain span + span::before { display: none; }
   .basket:has(.reward) .chain { grid-row: 1; }
   .basket .reward { grid-area: 2 / 3; }
+  .basket .combo { grid-column: 1 / -1; margin-top: 2px; }
 }
-@media (max-width: 700px) and (max-height: 630px) {
-  .field { width: min(100%, 270px); }
+@media (max-width: 700px) and (max-height: 650px) {
+  .field { width: min(100%, clamp(248px, 100svh - 320px, 280px)); }
   .panel ol { display: none; }
+  .game { gap: 10px; }
+  .basket .combo { gap: 2px; font-size: 11px; }
+  .combo > span { padding-inline: .3em; }
+  .panel:has(#collect) #actions { margin-top: 3px; }
   h2 { margin-top: 0; }
   .desc { line-height: 1.28; }
   .chain { font-size: 9px; }
