@@ -6,6 +6,7 @@
   <title>疯狂菜园</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="scenery.css">
+  <script defer src="crops.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -18,10 +19,10 @@
       </h1>
       <button id="help">玩法</button>
       <div class="order">
-        <b id="day"></b>
+        <div class="calendar"><b id="day"></b><span id="due"></span></div>
         <div class="goal">
-          <div><span id="gap"></span><strong><i class="coin"></i><span id="score"></span> / 180</strong></div>
-          <progress max="180" aria-label="订单进度"></progress>
+          <div><span id="gap"></span><strong><i class="coin"></i><span id="score"></span> / <span id="target"></span></strong></div>
+          <progress aria-label="订单进度"></progress>
         </div>
       </div>
     </header>

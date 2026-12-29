@@ -2,21 +2,30 @@ import { Application, Graphics, GraphicsContext, ImageSource, Rectangle, Sprite,
 
 const canvas = document.getElementById('harvestFx');
 const app = new Application();
-const sheet = new Image();
-sheet.src = 'crops.webp';
-await Promise.all([sheet.decode(), app.init({
-  canvas, autoStart: false, backgroundAlpha: 0, antialias: true,
-  width: 1, height: 1, resolution: Math.min(devicePixelRatio, 2),
-  preference: ['webgl', 'canvas'], eventMode: 'none'
-})]);
-
-// 与卡片使用同一张 3×2 贴纸图，整局共享纹理和金币图形。
 const textures = {};
-const source = new ImageSource({resource: sheet, autoGenerateMipmaps: true});
-const w = sheet.width / 3, h = sheet.height / 2;
-['pepper', 'cabbage', 'carrot', 'melon', 'corn', 'garlic'].forEach((type, i) => {
-  textures[type] = new Texture({source, frame: new Rectangle(i % 3 * w, Math.floor(i / 3) * h, w, h)});
-});
+
+async function loadSheet(url, columns, names) {
+  const sheet = new Image();
+  sheet.src = url;
+  await sheet.decode();
+  const source = new ImageSource({resource: sheet, autoGenerateMipmaps: true});
+  const size = sheet.width / columns;
+  names.forEach((name, i) => {
+    const frame = new Rectangle(i % columns * size, Math.floor(i / columns) * size, size, size);
+    textures[name] = new Texture({source, frame});
+  });
+}
+
+await Promise.all([
+  loadSheet('crops.webp', 3, Object.keys(crops).slice(0, 6)),
+  loadSheet('fruits.webp', 6, fruitTypes),
+  app.init({
+    canvas, autoStart: false, backgroundAlpha: 0, antialias: true,
+    width: 1, height: 1, resolution: Math.min(devicePixelRatio, 2),
+    preference: ['webgl', 'canvas'], eventMode: 'none'
+  })
+]);
+
 const coin = new GraphicsContext()
   .circle(0, 1, 11).fill(0xb46320).stroke({color: 0xfff8d2, width: 2})
   .circle(0, -1, 10).fill(0xffca31)
@@ -142,12 +151,13 @@ export function play(steps, events) {
   }
 
   let start = 0;
-  steps.forEach(({type, income, growth}, n) => {
+  steps.forEach(({type, income, growth, echoes}, n) => {
     const pos = positions[n];
     const next = positions[n + 1];
     const boosted = steps[n - 1]?.type === 'pepper';
-    const echo = type === 'garlic' && n > 0;
-    const interval = type === 'pepper' || steps[n + 1]?.type === 'garlic' ? 745 : Math.max(390, 580 - n * 46);
+    const echo = echoes.length > 0;
+    const targets = steps[n + 1]?.echoes || [];
+    const interval = type === 'pepper' || targets.length ? 550 : Math.max(300, 500 - n * 55);
     cues.push({time: start, run: () => events.pick(n)});
     // 蓄力、离地、停顿，最后收缩成金币。
     const sprite = sticker(type);
@@ -161,7 +171,7 @@ export function play(steps, events) {
       const press = Math.sin(Math.PI * Math.min(1, t / .23));
       const lift = Math.max(0, (t - .23) / .77);
       const swell = Math.sin(Math.PI * lift) * (boosted ? .89 : .48);
-      const s = size / w * (1 + swell) * (1 - lift ** 6);
+      const s = size / sprite.texture.width * (1 + swell) * (1 - lift ** 6);
       o.position.set(pos.x, pos.y + size * (.12 * press - lift * (1.72 - lift)));
       o.scale.set(s * (1 - .1 * press));
     });
@@ -180,10 +190,10 @@ export function play(steps, events) {
         .circle(0, 2, 12).fill(0xffae22).star(0, 2, 4, 10, 4).fill(0xffffc0);
       send(pos, next, start + 300, interval - 300, flame, 0xffb415, .57);
     }
-    if (steps[n + 1]?.type === 'garlic') {
-      const ghost = sticker(type);
+    for (const from of targets) {
+      const ghost = sticker(steps[from].type);
       ghost.alpha = .76;
-      send(pos, next, start + 370, interval - 285, ghost, 0xeabaff, .95);
+      send(positions[from], next, start + 240, interval - 210, ghost, 0xeabaff, .9);
     }
     for (const cell of growth || []) {
       const leaf = new Graphics().ellipse(-5, -4, 5, 10).fill(0xb9ee4e).ellipse(6, 0, 8, 5).fill(0x68bd34);

@@ -18,7 +18,7 @@ body {
   --depth: min(18svh, 17vw);
   border-image: url(meadow.webp) 200 260 fill / 0 min(23vw, 25svh) var(--depth);
 }
-/* 同一张 3×2 贴纸图用于地块、选苗卡、手册和收获明细。 */
+/* 地块、手册和选苗使用相同的原色贴纸。 */
 .veg {
   display: inline-block;
   position: relative;
@@ -39,6 +39,14 @@ body {
 .cabbage::before, .corn::before { left: -100%; }
 .carrot::before, .garlic::before { left: -200%; }
 .melon::before, .corn::before, .garlic::before { top: -100%; }
+.fruit::before {
+  width: 600%;
+  height: 400%;
+  left: var(--x);
+  top: var(--y);
+  background-image: url(fruits.webp);
+}
+.sr { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
 
 button, .order, .panel, dialog, li, #note, #pickHint, .plot small, .planted {
   background-color: var(--paper);
@@ -95,8 +103,10 @@ h1 text {
   box-shadow: inset 0 2px 1px #fff, 0 2px 4px #854810ad,
     0 0 0 var(--rim) #ffcd4c, 0 4px 0 var(--rim) #d49420, 0 8px 7px var(--rim) #3a340d73;
 }
-.order { margin-left: auto; padding: .55em .9em; gap: .9em; font-size: clamp(13px, 1.6cqi, 23px); width: max(39%, 345px); }
-#day { white-space: nowrap; font-size: 1.23em; }
+.order { margin-left: auto; padding: .55em .9em; gap: .9em; font-size: clamp(13px, 1.52cqi, 22px); width: max(46%, 348px); }
+.calendar { display: grid; white-space: nowrap; text-align: center; line-height: 1.25; }
+#day { font-size: 1.16em; }
+#due { font-size: .8em; font-weight: 700; color: #84501c; }
 .goal { flex: 1; border-left: 2px solid #ead4a1; padding-left: .85em; }
 .goal > div { justify-content: space-between; gap: 8px; }
 #gap { font-weight: 700; color: var(--leaf); }
@@ -125,13 +135,13 @@ progress::-moz-progress-bar { background: #57922d; border-radius: 99px; }
 /* Orthographic projection. Undo it on the plants to keep them upright. */
 #board {
   position: absolute;
-  top: 17.8%;
-  left: 22%;
-  width: 56%;
-  aspect-ratio: 1;
-  transform: scaleY(.69) rotate(45deg);
+  top: 51.4%;
+  left: 50%;
+  width: calc(34% + 5.5% * var(--cols));
+  aspect-ratio: var(--cols) / var(--rows);
+  transform: translate(-50%, -50%) scaleY(.69) rotate(45deg);
   display: grid;
-  grid-template: repeat(var(--side), 1fr) / repeat(var(--side), 1fr);
+  grid-template: repeat(var(--rows), 1fr) / repeat(var(--cols), 1fr);
   gap: 2%;
 }
 #pickHint {
@@ -163,9 +173,9 @@ progress::-moz-progress-bar { background: #57922d; border-radius: 99px; }
   outline: 3px solid #fff9a6;
   background-color: #8bb83c;
 }
-.picking, .seed { touch-action: none; user-select: none; -webkit-touch-callout: none; }
-.seed { cursor: grab; }
-.seed.lifted { opacity: .65; }
+.picking, .seed, .movable { touch-action: none; user-select: none; -webkit-touch-callout: none; }
+.seed, .movable { cursor: grab; }
+.seed.lifted, .plot.lifted .crop { opacity: .55; }
 .ghost {
   position: fixed;
   left: 0;
@@ -175,7 +185,7 @@ progress::-moz-progress-bar { background: #57922d; border-radius: 99px; }
   pointer-events: none;
   z-index: 4;
 }
-.plot.target { outline: 4px solid #fff; background-color: #86b630; }
+.plot.target, .plot.moving { outline: 4px solid #fff; background-color: #86b630; }
 .picking .plot:disabled:not(.marked) .crop { opacity: .68; }
 .plot {
   position: relative;
@@ -341,20 +351,64 @@ ol { list-style: none; padding: 0; gap: 3px; }
 li { flex: 1; justify-content: center; font-size: 1.24em; padding: .36em 0; font-weight: 800; border-radius: 1em; box-shadow: var(--lift); }
 li[aria-current], .primary, #note { background-color: var(--leaf); color: white; border-color: var(--leaf); box-shadow: var(--green-lift); }
 h2 { font-size: 1.37em; margin: .7em 0 .45em; }
-#choices { flex: 1; display: grid; gap: 1.1cqi; }
-.seed { width: 100%; text-align: left; gap: .35em; padding: .15em .4em; border-radius: 1.25em; }
-.seed .veg { width: 28%; filter: drop-shadow(0 3px 2px #562f136b); }
-.seed[aria-pressed=true] { border-color: var(--leaf); background-color: #e0f5ac; box-shadow: 0 3px var(--leaf); }
-.seed strong { display: flex; align-items: center; gap: 8px; font-size: 1.24em; }
-.seed small { font-size: .88em; }
-.desc { display: block; font-size: clamp(12px, 1.43cqi, 21px); font-weight: 500; margin-top: .16em; }
+#choices { flex: 1; display: grid; gap: max(10px, 1.04cqi); grid-auto-rows: 1fr; }
+/* 只在选择卡上叠彩色卡纸。选中时另加勾和外轮廓，保留原底色。 */
+.seed[data-grade="1"] { --stock: #fffefa; --edge: #c0b6a1; }
+.seed[data-grade="2"] { --stock: #c7ec9f; --edge: #69a84a; }
+.seed[data-grade="3"] { --stock: #b1defd; --edge: #579cd3; }
+.seed[data-grade="4"] { --stock: #dfc5ff; --edge: #9966cb; }
+.seed[data-grade="5"] { --stock: #ffc077; --edge: #e47726; }
+.seed {
+  position: relative;
+  background-color: var(--stock);
+  background-image: linear-gradient(120deg, #fff3, transparent 65%), url(paper.webp);
+  background-size: cover, 400px;
+  background-blend-mode: normal, overlay;
+  border: 1.5px solid var(--edge);
+  border-radius: 1.16em .95em 1.15em 1em;
+  box-shadow: inset 0 2px 1px #ffffffad, 0 3px var(--edge), 0 5px 5px #61370846;
+  width: 100%;
+  text-align: left;
+  gap: .42em;
+  padding: .28em .65em .28em .35em;
+}
+.seed::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1.5px dashed var(--edge);
+  border-radius: calc(1em - 4px);
+  opacity: .64;
+  pointer-events: none;
+}
+.seed .veg { width: 27%; filter: drop-shadow(0 3px 2px #562f136b); }
+.seed[aria-pressed=true] { outline: 3px solid var(--leaf); outline-offset: 1px; }
+.seed[aria-pressed=true]::after {
+  content: '✓';
+  position: absolute;
+  top: -.32em;
+  right: -.24em;
+  width: 1.5em;
+  text-align: center;
+  line-height: 1.5;
+  font-weight: 900;
+  background: var(--leaf);
+  color: white;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 2px 2px #47250055;
+}
+.seed strong { display: flex; align-items: center; gap: 8px; font-size: 1.19em; }
+.seed small { font-size: .77em; padding: .02em .44em; color: #613611; background: #fff7dc; border-radius: 1em; box-shadow: 0 1px 2px #7a4d2147; }
+.desc { display: block; font-size: clamp(12px, 1.32cqi, 20px); line-height: 1.31; font-weight: 550; margin-top: .16em; }
+.desc em { font-style: normal; border-bottom: 2px solid #714b2966; font-weight: 800; margin-right: .36em; }
 #actions, form { gap: 10px; justify-content: center; margin-top: 1.15em; }
-#actions p { font-size: .97em; font-weight: bold; padding: .55em 0; color: var(--leaf); text-align: center; }
+#actions p { font-size: .91em; font-weight: bold; padding: .55em 0; color: var(--leaf); text-align: center; }
 #actions button { flex: 1; padding: .45em .3em; }
 #actions .primary { font-size: 1.18em; }
 #summary { flex: 1; align-content: center; }
 .chain { display: flex; gap: .18em; justify-content: center; margin: .5em 0 1em; }
-.chain > span { flex: 1; max-width: 4em; text-align: center; position: relative; }
+.chain > span { flex: 1; min-width: 0; max-width: 4em; text-align: center; position: relative; }
 .chain .veg { display: block; width: 100%; }
 .chain b { font-size: .9em; color: var(--leaf); }
 .chain span + span::before { content: '›'; position: absolute; left: -.18em; top: 15%; color: #aa6719; font-weight: bold; }
@@ -366,11 +420,17 @@ h2 { font-size: 1.37em; margin: .7em 0 .45em; }
 .line strong { margin-left: auto; color: var(--leaf); }
 #summary .line { font-size: .94em; padding: .1em 0; }
 #summary p, #message p { margin: .5em 0; font-size: .94em; }
+#summary .reward { font-size: .86em; font-weight: bold; color: #945114; }
 #summary .total { color: var(--leaf); font-size: 1.25em; font-weight: 900; border-top: 2px dashed #d9bc7e; padding-top: 8px; margin-bottom: 0; }
 #note { margin: .35em auto 0; text-align: center; width: fit-content; border-radius: 2em; padding: .38em 1.3em; font-size: clamp(14px, 1.75cqi, 25px); color: #fffce5; font-weight: bold; }
-dialog { width: min(92%,420px); padding: 22px; color: inherit; }
+dialog { width: min(92%,480px); max-height: 82svh; padding: 22px; color: inherit; }
 dialog::backdrop { background: #1a331f80; }
 dialog h2 { margin-top: 0; }
+dialog[open] { display: flex; flex-direction: column; }
+#message { overflow-y: auto; overscroll-behavior: contain; }
+#message summary { font-weight: bold; color: var(--leaf); cursor: pointer; padding: 5px 0; }
+#message .line b { white-space: nowrap; }
+#restart { font-size: 13px; margin: 6px 1px 8px; padding: 5px 12px; }
 #message .line { font-size: 13px; font-weight: 500; justify-content: start; }
 @container (max-width: 930px) {
   header { margin-bottom: 25px; }
@@ -400,9 +460,10 @@ dialog h2 { margin-top: 0; }
   header { flex-wrap: wrap; gap: 9px; margin: 0 3% 15px; }
   h1 { font-size: clamp(22px, 6.5cqi, 28px); }
   #help { order: 0; margin-left: auto; padding: 6px 13px; font-size: 14px; }
-  .order { width: 100%; padding: 7px 12px; gap: 10px; border-radius: 15px; }
+  .order { width: 100%; padding: 7px 10px; gap: 8px; border-radius: 15px; }
   #day { font-size: 14px; }
-  .goal { font-size: 12px; padding-left: 8px; }
+  .goal { font-size: clamp(10px, 3.1cqi, 13px); padding-left: 8px; }
+  .goal > div { gap: 3px; }
   .game { flex-direction: column; gap: 15px; }
   .field { width: min(100%, clamp(304px, 120svh - 560px, 480px)); }
   .plot .veg { width: 91%; bottom: 31%; left: 4.5%; }
@@ -410,17 +471,21 @@ dialog h2 { margin-top: 0; }
   .panel { margin: 0; width: 93%; padding: 10px; border-radius: 15px; }
   li { font-size: 13px; padding: 3px; }
   h2 { font-size: 16px; margin: 8px 0; }
-  #choices { grid-template-columns: repeat(3,1fr); gap: 6px; }
-  .seed { display: block; text-align: center; padding: 2px 3px 6px; font-size: 14px; border-radius: 12px; }
-  .seed .veg { display: block; margin: auto; width: clamp(46px, 15cqi, 64px); }
-  .seed strong { justify-content: center; gap: 3px; flex-wrap: wrap; font-size: 14px; }
+  #choices { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
+  .seed { display: flex; flex-direction: column; gap: 1px; text-align: center; padding: 5px 5px 8px; font-size: 14px; border-radius: 12px; }
+  .seed::before { inset: 3px; border-radius: 9px; border-width: 1px; }
+  .seed .veg { display: block; margin: 0 auto; width: clamp(46px, 15cqi, 64px); }
+  .seed strong { justify-content: center; gap: 3px; flex-wrap: wrap; font-size: clamp(12px, 3.65cqi, 15px); }
+  .seed small { padding-inline: .28em; }
   .seed small, .desc { font-size: 12px; }
   .desc { text-wrap: balance; }
   #actions { margin-top: 12px; }
   #actions p { padding: 0; }
   #note { font-size: 12px; margin-top: 15px; }
   #summary .line { display: inline-flex; margin-right: 8px; padding: 0; gap: 3px; font-size: 12px; }
-  ol[hidden] ~ #summary .line { width: 46%; }
+  ol[hidden] ~ #summary { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+  ol[hidden] ~ #summary .line { margin: 0; }
+  ol[hidden] ~ #summary .total { grid-column: 1 / -1; }
   .planted { padding: 5px; font-size: 12px; }
   .planted .veg { display: inline-block; vertical-align: middle; width: 22px; height: 22px; margin: 0 4px 0 0; }
   .chain { margin: 0; font-size: 10px; }
@@ -441,7 +506,9 @@ dialog h2 { margin-top: 0; }
   #summary .total { padding-top: 3px; }
 }
 @media (max-width: 700px) and (max-height: 610px) {
-  .field { width: min(100%, 286px); }
+  .field { width: min(100%, 270px); }
+  .panel ol { display: none; }
+  h2 { margin-top: 0; }
+  .desc { line-height: 1.16; }
   .chain { font-size: 9px; }
-  .chain + p { display: none; }
 }
