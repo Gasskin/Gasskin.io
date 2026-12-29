@@ -221,8 +221,7 @@ for (const event of ['blur', 'scroll', 'resize', 'pagehide']) window.addEventLis
 function showField() {
   hideCropTip();
   const order = orders[orderIndex()];
-  shovel.hidden = !!field || ended;
-  shovel.disabled = !garden.some(Boolean);
+  shovel.disabled = !!field || ended || !garden.some(Boolean);
   shovel.setAttribute('aria-pressed', digging);
   board.style.setProperty('--cols', order.cols);
   board.style.setProperty('--rows', order.rows);
@@ -633,7 +632,7 @@ function moveDrag(event) {
     drag.host.setPointerCapture(event.pointerId);
     if (!field) {
       const tool = drag.source === shovel;
-      drag.ghost = tool ? shovel.querySelector('svg').cloneNode(true) : drag.source.querySelector('.veg').cloneNode();
+      drag.ghost = tool ? shovel.querySelector('.spade').cloneNode(true) : drag.source.querySelector('.veg').cloneNode();
       drag.ghost.classList.add('ghost');
       document.body.append(drag.ghost);
       drag.source.classList.add('lifted');
