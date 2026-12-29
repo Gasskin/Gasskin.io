@@ -400,10 +400,14 @@ h2 { font-size: 1.37em; margin: .7em 0 .45em; }
   border-radius: 50%;
   box-shadow: 0 2px 2px #47250055;
 }
-.seed strong { display: flex; align-items: center; gap: 8px; font-size: 1.19em; }
+.seed strong { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; font-size: 1.19em; }
+.ripen { font-size: max(12px, .7em); color: var(--leaf); white-space: nowrap; }
 .seed small { font-size: .77em; padding: .02em .44em; color: #613611; background: #fff7dc; border-radius: 1em; box-shadow: 0 1px 2px #7a4d2147; }
-.desc { display: block; font-size: clamp(12px, 1.32cqi, 20px); line-height: 1.31; font-weight: 550; margin-top: .16em; }
-.desc em { font-style: normal; border-bottom: 2px solid #714b2966; font-weight: 800; margin-right: .36em; }
+.copy { min-width: 0; }
+.desc { display: block; font-size: clamp(12px, 1.32cqi, 20px); line-height: 1.45; font-weight: 500; margin-top: .18em; text-wrap: balance; }
+.desc em, .desc b { font-weight: 800; font-style: normal; white-space: nowrap; }
+.desc em { color: #00545e; }
+.desc b { color: #9c2313; }
 #actions, form { gap: 10px; justify-content: center; margin-top: 1.15em; }
 #actions p { font-size: .91em; font-weight: bold; padding: .55em 0; color: var(--leaf); text-align: center; }
 #actions button { flex: 1; padding: .45em .3em; }
@@ -508,10 +512,10 @@ dialog[open] { display: flex; flex-direction: column; }
   .seed { display: flex; flex-direction: column; gap: 1px; text-align: center; padding: 5px 5px 8px; font-size: 14px; border-radius: 12px; }
   .seed::before { inset: 3px; border-radius: 9px; border-width: 1px; }
   .seed .veg { display: block; margin: 0 auto; width: clamp(46px, 15cqi, 64px); }
-  .seed strong { justify-content: center; gap: 3px; flex-wrap: wrap; font-size: clamp(12px, 3.65cqi, 15px); }
+  .seed strong { justify-content: center; gap: 1px 3px; font-size: clamp(12px, 3.65cqi, 15px); }
   .seed small { padding-inline: .28em; }
   .seed small, .desc { font-size: 12px; }
-  .desc { text-wrap: balance; }
+  .desc { line-height: 1.4; }
   #actions { margin-top: 12px; }
   #actions p { padding: 0; }
   #note { font-size: 12px; margin-top: 15px; }
@@ -571,7 +575,7 @@ dialog[open] { display: flex; flex-direction: column; }
   .field { width: min(100%, 270px); }
   .panel ol { display: none; }
   h2 { margin-top: 0; }
-  .desc { line-height: 1.16; }
+  .desc { line-height: 1.28; }
   .chain { font-size: 9px; }
   .basket:has(.reward) .chain > span { max-width: 1.65em; }
   #summary .basket .reward { font-size: 11px; }

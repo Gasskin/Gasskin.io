@@ -34,11 +34,11 @@ function deal() {
 function showCards() {
   $('choices').innerHTML = hand.map(t => {
     const c = crops[t];
-    const wait = c.wait ? `<em>${c.wait}天熟</em>` : '';
+    const wait = c.wait ? `<span class="ripen">${c.wait === 1 ? '明天' : '后天'}成熟</span>` : '';
     return `<button class="seed" data-type="${t}" data-grade="${c.grade}">
       ${icon(t)}<span class="copy">
-        <strong>${c.name}<small><i class="coin"></i>${c.price}</small></strong>
-        <span class="desc">${wait}${c.skill}</span>
+        <strong>${c.name}<small><i class="coin"></i>${c.price}</small>${wait}</strong>
+        <span class="desc">${c.skill}</span>
         <span class="sr">品质 ${'白绿蓝紫橙'[c.grade - 1]}</span>
       </span></button>`;
   }).join('');
@@ -118,8 +118,8 @@ function showField() {
     const wait = n >= 0 ? 0 : field ? preview.rounds[activeRound].wait[i] : p?.wait;
     const ready = field && n < 0 && wait === 0 && preview.count < dailyLimit;
     const badge = n >= 0 ? n + 1 : p && field && p !== garden[i] ? '新' : '';
-    const label = p ? crops[p.type].name + (wait ? `还差 ${wait} 天` : `售价 ${p.price}`) : '空地';
-    cell.title = p ? label + ' · ' + crops[p.type].skill : label;
+    const label = p ? crops[p.type].name + (wait ? `，还要 ${wait} 天成熟` : `，售价 ${p.price} 金币`) : '空地';
+    cell.title = p ? label + ' · ' + crops[p.type].skill.replace(/<\/?(em|b)>/g, '') : label;
     if (n >= 0) cell.title = `第 ${k + 1} 轮第 ${n + 1} 株 · ${cell.title}` + (k === activeRound ? ' · 点击撤回' : '');
     cell.setAttribute('aria-label', `第${Math.floor(i / side) + 1}行第${i % side + 1}列，${cell.title}`);
     cell.disabled = ended || (field ? !ready && k !== activeRound : !seed);
@@ -133,7 +133,7 @@ function showField() {
     if (!cell.querySelector('.' + p.type)) {
       cell.innerHTML = `<span class="crop">${icon(p.type)}<small></small><b class="badge"></b></span>`;
     }
-    const value = n >= 0 ? `+${preview.rounds[k].income[i]}` : wait ? `${wait}天熟` : `<i class="coin"></i>${p.price}`;
+    const value = n >= 0 ? `+${preview.rounds[k].income[i]}` : wait ? `剩${wait}天` : `<i class="coin"></i>${p.price}`;
     cell.querySelector('small').innerHTML = value;
     cell.querySelector('.badge').textContent = badge;
   });
@@ -180,8 +180,8 @@ function render() {
   save();
   if (!field) {
     const full = garden.every(Boolean);
-    $('prompt').textContent = seed ? (full ? `点旧株换种${crops[seed].name}` : `点一块地种下${crops[seed].name}`) :
-      full ? '满田了，可换种或跳过' : '选一株，拖到地里';
+    $('prompt').textContent = seed ? (full ? `选一株换成${crops[seed].name}` : `点一块地种下${crops[seed].name}`) :
+      full ? '地已种满，可以换种或跳过' : '选一株，拖到地里';
     for (const card of $('choices').children) card.setAttribute('aria-pressed', card.dataset.type === seed);
     if (!garden.some(Boolean)) {
       $('actions').innerHTML = seed ? '<p>再点一次卡片可取消选择</p>' : '<p>也可以先点菜苗，再点一块地</p>';
@@ -210,17 +210,17 @@ function showHarvest(options) {
   const dual = rounds.length === 2;
   const remaining = dailyLimit - count;
   const current = routes[activeRound];
-  $('pickHint').textContent = current.length ? '再点本轮已选的菜可撤回' :
-    options ? '点选任意熟菜，安排顺序' : '切回已选的轮次可撤回';
-  $('prompt').textContent = count ? `收菜顺序 · ${count} 株` : options ? '从哪一株开始收？' : '今天还没有熟菜';
+  $('pickHint').textContent = current.length ? '再点一次，就能取消选择' :
+    options ? '点选成熟的蔬果，先点先收' : '切回另一轮就能取消选择';
+  $('prompt').textContent = count ? `收菜顺序 · ${count} 株` : options ? '从哪一株开始收？' : '还没有蔬果成熟';
   if (dual && (count || options)) {
     $('prompt').innerHTML = `已选 ${count} / ${dailyLimit} 株 <small>${remaining ? '还可选 ' + remaining + ' 株' : '今日已选满'}</small>`;
   }
   if (!count && (!dual || !options)) {
     $('summary').innerHTML = options ?
-      `${seed ? `<div class="planted">${icon(seed)}<b>已种下${crops[seed].name}</b> · ${crops[seed].skill}</div>` : ''}
+      `${seed ? `<div class="planted">${icon(seed)}<b>种好${crops[seed].name}了！</b><span class="desc">${crops[seed].skill}</span></div>` : ''}
       <p>点「下一天」按顺序收菜。${day % daysPerOrder === 0 ? '没选就直接交单。' : '没选就全部留到明天。'}</p>` :
-      `<p>最快还有 ${Math.min(...field.filter(Boolean).map(p => p.wait))} 天成熟。${day % daysPerOrder === 0 ? '今天仍需交单。' : ''}</p>`;
+      `<p>再等 ${Math.min(...field.filter(Boolean).map(p => p.wait))} 天就能收了。${day % daysPerOrder === 0 ? '今天仍需交单。' : ''}</p>`;
     return;
   }
 
@@ -229,19 +229,19 @@ function showHarvest(options) {
     const bonus = r.rewards.map(v => `${crops[v.type].name} +${v.amount}`).join('、');
     const chain = r.route.map((i, j) => {
       const type = field[i].type;
-      const detail = r.echoes[j].length ? ` · 复售 +${r.income[i] - r.prices[j]}` : '';
+      const detail = r.echoes[j].length ? ` · 再卖一次多赚了 ${r.income[i] - r.prices[j]} 金币` : '';
       return `<span title="${crops[type].name}${detail}" aria-label="${crops[type].name} +${r.income[i]}${detail}">${icon(type)}<b>+${r.income[i]}</b></span>`;
     }).join('');
     const row = `<span class="chain${n > 7 ? ' long' : ''}">${chain}</span>`;
-    const reward = bonus ? `<span class="reward">日终 · ${bonus}</span>` : '';
+    const reward = bonus ? `<span class="reward">收工奖励 · ${bonus}</span>` : '';
     if (!dual) {
       const hint = r.multiplier > 1 ? '已选满 5 株，收益翻倍！' :
         options ? '按选中顺序收菜，满 5 株翻倍' : '只收选中的菜，其余留在地里';
       return `${row}<p>${hint}</p>${reward}`;
     }
     const name = k ? '第二轮' : '第一轮';
-    const empty = !remaining ? '今日已选满，本轮留空' : k !== activeRound ? '点此切换，可提前分轮' :
-      options ? '点田里的熟菜加入本轮' : '本轮暂无可收的菜';
+    const empty = !remaining ? '今天已选满，本轮不收' : k !== activeRound ? `点这里安排${name}收菜` :
+      options ? '点选成熟的蔬果，加入本轮' : '这一轮没有可收的蔬果';
     return `<div class="basket">
       <label>
         <span class="basket-head">
@@ -252,7 +252,7 @@ function showHarvest(options) {
         </span>
         ${n ? row : `<span class="empty">${empty}</span>`}
       </label>
-      ${r.rewards.length > 1 ? `<details class="reward"><summary>日终 +${r.bonus} · 明细</summary>${bonus}</details>` : reward}
+      ${r.rewards.length > 1 ? `<details class="reward"><summary>收工奖励 +${r.bonus} · 明细</summary>${bonus}</details>` : reward}
     </div>`;
   }).join('');
   const parts = dual ? rounds.filter(r => r.route.length).map(r => r.total) :
@@ -285,7 +285,7 @@ function place(i, type) {
     bounce(plots[i].querySelector('.veg'), .12);
   };
   if (garden[i]) {
-    popup(`换掉这株${crops[garden[i].type].name}？`, `旧株当前身价 ${garden[i].price}。改种${crops[type].name}后，旧株的成长会清空，也没有收获收益。`, '换种', apply);
+    popup(`换掉这株${crops[garden[i].type].name}？`, `这株现在值 ${garden[i].price} 金币。改种${crops[type].name}后，原来这株会被移除，拿不到卖菜的钱。`, '换种', apply);
   } else apply();
 }
 
@@ -301,12 +301,12 @@ function pickCell(i, tap = false) {
   render();
   if (n >= 0 && before.count - preview.count > 1) {
     $('pickHint').hidden = false;
-    $('pickHint').textContent = `撤回催熟，另有 ${before.count - preview.count - 1} 株未熟已移出`;
+    $('pickHint').textContent = `取消催熟后，已移除 ${before.count - preview.count - 1} 株未成熟的蔬果`;
   } else if (n < 0 && before.total > preview.total) {
     const prior = before.rounds[activeRound];
-    const reason = prior.rewards.some(r => r.type === 'pineapple') ? '菠萝三株奖失效' :
-      field[route.at(-2)]?.type === 'orange' && route.length <= 4 ? '橙子压轴失效' : '留熟奖励减少';
-    $('pickHint').textContent = `${reason}，少赚 ${before.total - preview.total}，再点撤回`;
+    const reason = prior.rewards.some(r => r.type === 'pineapple') ? '菠萝奖励没了' :
+      field[route.at(-2)]?.type === 'orange' && route.length <= 4 ? '橙子没排最后' : '收工奖励变少了';
+    $('pickHint').textContent = `${reason}，少赚 ${before.total - preview.total} 金币，再点可撤回`;
   }
   bounce(plots[i].querySelector('.veg'), .86);
 }
@@ -499,7 +499,7 @@ function finish(result) {
   $('summary').innerHTML = orders.slice(0, orderIndex() + 1).map((o, i) =>
     `<div class="line">第 ${i + 1} 单 <strong>${sum(receipts.slice(i * daysPerOrder, (i + 1) * daysPerOrder))} / ${o.goal}</strong></div>`).join('') +
     `<p class="total">${day} 天收入 ${sum(receipts)} 金币</p>`;
-  $('note').textContent = success ? '四张订单都完成了！再试试其他搭配吧' : '试试在辣椒后面接一株高价菜，再用大蒜复售。';
+  $('note').textContent = success ? '四张订单都完成了！再试试其他搭配吧' : '先收辣椒，再收最贵的那株，最后用大蒜把它再卖一次。';
   $('actions').innerHTML = '<button class="primary" id="retry">再玩一局</button>';
   $('retry').onclick = newGame;
 }

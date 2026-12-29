@@ -9,39 +9,40 @@ const orders = [
 ];
 
 // 按两张贴纸图的行列排列。品质只决定发牌和选苗卡底色。
+// 技能文案只用 em 标出条件或对象，用 b 标出效果与数值。
 const crops = {
-  pepper:      {name: '辣椒', grade: 1, price: 2, skill: '下一株售价 ×2'},
-  cabbage:     {name: '白菜', grade: 1, price: 5, skill: '每收一次，身价永久 +2'},
-  carrot:      {name: '胡萝卜', grade: 1, price: 4, skill: '共边的菜早熟 1 天'},
-  melon:       {name: '西瓜', grade: 1, price: 12, wait: 2, skill: '熟后每晚 +10，最多 +20'},
-  corn:        {name: '玉米', grade: 1, price: 3, skill: '本轮每多收一株玉米 +3'},
-  garlic:      {name: '大蒜', grade: 1, price: 2, skill: '复售上一株的售价'},
+  pepper:      {name: '辣椒', grade: 1, price: 2, skill: '让本轮<em>下一株</em>的售价<b>翻倍</b>。'},
+  cabbage:     {name: '白菜', grade: 1, price: 5, skill: '<em>每收一次</em>，这株白菜的基础售价就涨 <b>2 金币</b>。'},
+  carrot:      {name: '胡萝卜', grade: 1, price: 4, skill: '让<em>相邻</em>的蔬果<b>提前 1 天</b>成熟，斜角不算。'},
+  melon:       {name: '西瓜', grade: 1, price: 12, wait: 2, skill: '<em>成熟后</em>每多留一晚，售价就涨 <b>10 金币</b>，最多涨 <b>20 金币</b>。'},
+  corn:        {name: '玉米', grade: 1, price: 3, skill: '本轮<em>每多收一株</em>玉米，每株玉米都能多卖 <b>3 金币</b>。'},
+  garlic:      {name: '大蒜', grade: 1, price: 2, skill: '把本轮<em>上一株</em>按售价<b>再卖一次</b>，不计额外收入。'},
 
-  strawberry:  {name: '草莓', grade: 1, price: 3, skill: '与上一株共边，售价 +6'},
-  banana:      {name: '香蕉', grade: 1, price: 3, skill: '第一次收获时 +4'},
-  orange:      {name: '橙子', grade: 3, price: 6, wait: 1, skill: '本轮收 1–3 株，压轴 +12'},
-  cherry:      {name: '樱桃', grade: 1, price: 3, skill: '复售首株半价，最多 +12'},
-  pear:        {name: '梨', grade: 2, price: 4, skill: '留熟梨，收其他菜日终 +2，限一次'},
-  lemon:       {name: '柠檬', grade: 2, price: 3, skill: '下一株售价 +2'},
+  strawberry:  {name: '草莓', grade: 1, price: 3, skill: '和<em>上一株</em>挨着种，就能多卖 <b>6 金币</b>，斜角不算。'},
+  banana:      {name: '香蕉', grade: 1, price: 3, skill: '<em>第一次收获</em>时，多卖 <b>4 金币</b>。'},
+  orange:      {name: '橙子', grade: 3, price: 6, wait: 1, skill: '本轮收<em>一到三株</em>时，最后收橙子能多卖 <b>12 金币</b>。'},
+  cherry:      {name: '樱桃', grade: 1, price: 3, skill: '樱桃<em>不排第一</em>时，能把<em>第一株</em>按<b>半价</b>再卖一次。舍去零头，最多赚 <b>12 金币</b>。'},
+  pear:        {name: '梨', grade: 2, price: 4, skill: '今天有收成，地里还<em>留着熟梨</em>，收工就奖 <b>2 金币</b>。每天限一次。'},
+  lemon:       {name: '柠檬', grade: 2, price: 3, skill: '让本轮<em>下一株</em>多卖 <b>2 金币</b>。'},
 
-  plum:        {name: '李子', grade: 2, price: 6, skill: '被复售过，日终 +6'},
-  date:        {name: '红枣', grade: 2, price: 3, skill: '交单日收获，售价 +10'},
-  lychee:      {name: '荔枝', grade: 3, price: 6, wait: 1, skill: '被复售后身价 +3，最高 15'},
-  longan:      {name: '龙眼', grade: 3, price: 4, skill: '复售前两株半价，各最多 +8'},
-  passion:     {name: '百香果', grade: 3, price: 5, skill: '连着两步共边换品种，+12'},
-  bell:        {name: '彩椒', grade: 2, price: 4, skill: '第 3 株起收，售价 +5'},
+  plum:        {name: '李子', grade: 2, price: 6, skill: '收工时，每株<em>再次售出</em>的李子多赚 <b>6 金币</b>。'},
+  date:        {name: '红枣', grade: 2, price: 3, skill: '<em>交单当天</em>收获，多卖 <b>10 金币</b>。'},
+  lychee:      {name: '荔枝', grade: 3, price: 6, wait: 1, skill: '<em>再次售出</em>后，基础售价涨 <b>3 金币</b>，最高 <b>15 金币</b>。每天只涨一次。'},
+  longan:      {name: '龙眼', grade: 3, price: 4, skill: '把本轮<em>刚收的两株</em>各按<b>半价</b>再卖一次。舍去零头，每株最多赚 <b>8 金币</b>。'},
+  passion:     {name: '百香果', grade: 3, price: 5, skill: '收到百香果时，若<em>连续两步</em>都换到相邻的不同品种，就能多卖 <b>12 金币</b>。'},
+  bell:        {name: '彩椒', grade: 2, price: 4, skill: '本轮<em>先收两株</em>，之后收的彩椒都能多卖 <b>5 金币</b>。'},
 
-  persimmon:   {name: '柿子', grade: 2, price: 4, skill: '成熟留一晚，下次卖 12'},
-  fig:         {name: '无花果', grade: 4, price: 4, skill: '每留一株熟菜日终 +4，最多 +12'},
-  kumquat:     {name: '金桔', grade: 5, price: 5, skill: '日终奖被复售的最高售价 ×2，最多 +96'},
-  pomelo:      {name: '柚子', grade: 4, price: 4, skill: '夹在中间，前后两株各 +2'},
-  mango:       {name: '芒果', grade: 4, price: 5, skill: '每换一次品种 +3，最多 +15'},
-  coconut:     {name: '椰子', grade: 4, price: 2, skill: '收它在内的 4 株也能满篮'},
+  persimmon:   {name: '柿子', grade: 2, price: 4, skill: '<em>成熟后</em>留一晚再收，就能卖 <b>12 金币</b>。'},
+  fig:         {name: '无花果', grade: 4, price: 4, skill: '<em>收工时</em>，地里每留一株成熟的蔬果，就奖 <b>4 金币</b>，最多 <b>12 金币</b>。'},
+  kumquat:     {name: '金桔', grade: 5, price: 5, skill: '本轮<em>再次售出</em>的蔬果中，取最高售价的 <b>2 倍</b>作为收工奖励，最多 <b>96 金币</b>。'},
+  pomelo:      {name: '柚子', grade: 4, price: 4, skill: '把柚子排在<em>两株之间</em>，前后两株各多卖 <b>2 金币</b>。'},
+  mango:       {name: '芒果', grade: 4, price: 5, skill: '本轮<em>每换一次</em>品种，芒果就多卖 <b>3 金币</b>，最多涨 <b>15 金币</b>。'},
+  coconut:     {name: '椰子', grade: 4, price: 2, skill: '<em>算上椰子</em>，本轮只要收够四株，收益就能<b>翻倍</b>。'},
 
-  pineapple:   {name: '菠萝', grade: 5, price: 5, skill: '本轮只收 3 株不同菜，日终奖末株售价 ×4，最多 +144'},
-  dragon:      {name: '火龙果', grade: 5, price: 5, skill: '最长共边换种接力，日终每步 +24，最多 +120'},
-  pomegranate: {name: '石榴', grade: 4, price: 5, skill: '每有一种菜被复售，+6，最多 +18'},
-  bayberry:    {name: '杨梅', grade: 5, price: 5, skill: '每种被复售的菜日终 +32，最多 +128'}
+  pineapple:   {name: '菠萝', grade: 5, price: 5, skill: '本轮<em>只收三株</em>且品种都不同，收工奖励是最后一株售价的 <b>4 倍</b>，上限为 <b>144 金币</b>。'},
+  dragon:      {name: '火龙果', grade: 5, price: 5, skill: '相邻又换品种算一步。只算本轮<em>最长一段</em>，收工时每步奖 <b>24 金币</b>，最多算 <b>5 步</b>。'},
+  pomegranate: {name: '石榴', grade: 4, price: 5, skill: '本轮每有一种蔬果<em>再次售出</em>，石榴就多卖 <b>6 金币</b>，最多涨 <b>18 金币</b>。'},
+  bayberry:    {name: '杨梅', grade: 5, price: 5, skill: '本轮<em>再次售出</em>的蔬果，收工时每种奖 <b>32 金币</b>，最多算 <b>4 种</b>。'}
 };
 const fruitTypes = Object.keys(crops).slice(6);
 const grades = [1, 2, 3, 4, 5].map(g => Object.keys(crops).filter(t => crops[t].grade === g));

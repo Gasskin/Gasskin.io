@@ -176,7 +176,7 @@ export function play(steps, events) {
       o.scale.set(s * (1 - .1 * press));
     });
     if (boosted || echo) {
-      label(pos, start, boosted && echo ? '×2 复售' : boosted ? '×2' : '复售', boosted ? 0xffcc51 : 0xe7caff, 1);
+      label(pos, start, boosted && echo ? '×2 再卖' : boosted ? '×2' : '再卖', boosted ? 0xffcc51 : 0xe7caff, 1);
     }
     burst(pos, start + 170, type === 'melon' ? [0xf4523f, 0xb8e74a, 0xffffff, 0x4aaa4c] : paper);
     label(pos, start + 365, '+' + income, 0xffed77, .3);
