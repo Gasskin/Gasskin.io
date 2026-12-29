@@ -56,7 +56,8 @@ export function play(steps, events) {
   const wallet = point(main.querySelector('.goal .coin'));
   const center = point(main.querySelector('.field'));
   const positions = steps.map(step => point(step.cell.querySelector('.veg')));
-  let size;
+  const labels = [];
+  let size, labelScale;
   function measure() {
     const area = main.getBoundingClientRect();
     app.renderer.resize(main.clientWidth, main.clientHeight);
@@ -67,6 +68,20 @@ export function play(steps, events) {
       target.y = r.top - area.top + r.height / 2;
     }
     size = Math.max(38, positions[0].width);
+    labelScale = Math.max(.44, size / 102);
+    // 同时升起的金额和技能名优先靠近各自地块。预留弹出的宽度，播放时不左右跳动。
+    const placed = [];
+    for (const item of labels) {
+      const {pos, lift, start, width} = item;
+      const y = pos.y - lift * size;
+      const half = width * labelScale * .58;
+      const nearby = placed.filter(p => Math.abs(start - p.start) < 530 && Math.abs(y - p.y) < size * .66);
+      const slots = [pos.x, ...nearby.flatMap(p => [p.x - p.half - half - 1, p.x + p.half + half + 1])];
+      slots.sort((a, b) => Math.abs(a - pos.x) - Math.abs(b - pos.x));
+      item.x = slots.find(x => Math.abs(x - center.x) + half <= center.width / 2 &&
+        nearby.every(p => Math.abs(x - p.x) >= half + p.half)) ?? pos.x;
+      placed.push({x: item.x, y, start, half});
+    }
   }
 
   const frames = [], cues = [];
@@ -88,10 +103,12 @@ export function play(steps, events) {
     }});
     tag.anchor.set(.5);
     tag.zIndex = 3;
+    const item = {pos, start, lift, width: tag.width};
+    labels.push(item);
     animate(tag, start, 630, (o, t) => {
-      const scale = Math.max(.44, size / 102) * (1 - (1 - t) ** 12 + .22 * Math.sin(Math.min(t * 3, 1) * Math.PI));
+      const scale = labelScale * (1 - (1 - t) ** 12 + .22 * Math.sin(Math.min(t * 3, 1) * Math.PI));
       o.scale.set(scale);
-      o.position.set(pos.x, pos.y - size * (lift + .67 * (1 - (1 - t) ** 3)));
+      o.position.set(item.x, pos.y - size * (lift + .67 * (1 - (1 - t) ** 3)));
       o.alpha = Math.min(1, (1 - t) * 4);
     });
   }
