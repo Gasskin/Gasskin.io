@@ -519,6 +519,14 @@ function showHarvest(options, settled = false) {
 
   const cards = rounds.map((r, k) => {
     const n = r.route.length;
+    const name = k ? '第二轮' : '第一轮';
+    const clear = `<button type="button" class="clear-round" data-clear="${k}" aria-label="清空${name}选择" ${n ? '' : 'disabled'}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" stroke="#773a1f" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+        <path fill="#f58c57" d="M5 7h14l-1 12q-.2 2-2.2 2H8.2Q6.2 21 6 19Z"/>
+        <path d="M10 10.5l.3 7m3.7-7-.3 7" stroke="#fff4ce"/>
+        <path fill="#ffcc68" d="M4 7a1.5 1.5 0 0 1 0-3h5l1-2h4l1 2h5a1.5 1.5 0 0 1 0 3Z"/>
+      </svg>
+    </button>`;
     const bonus = r.rewards.map(v => `${crops[v.type].name} +${v.amount}`).join('、');
     const chain = r.route.map((i, j) => {
       const type = field[i].type;
@@ -541,9 +549,8 @@ function showHarvest(options, settled = false) {
     const reward = bonus ? `<span class="reward">收工奖励 · ${bonus}</span>` : '';
     if (!dual) {
       const hint = options ? '按选中顺序收菜，再点一次可撤回' : '只收选中的菜，其余留在地里';
-      return `${row}${combo}<p>${hint}</p>${reward}`;
+      return `<div class="single-round">${row}${clear}</div>${combo}<p>${hint}</p>${reward}`;
     }
-    const name = k ? '第二轮' : '第一轮';
     const empty = !remaining ? '今天已选满，本轮不收' : k !== activeRound ? `点这里安排${name}收菜` :
       options ? '点选成熟的蔬果，加入本轮' : '这一轮没有可收的蔬果';
     return `<div class="basket">
@@ -556,6 +563,7 @@ function showHarvest(options, settled = false) {
         ${n ? row : `<span class="empty">${empty}</span>`}
         ${combo}
       </label>
+      ${clear}
       ${r.rewards.length > 1 ? `<details class="reward"><summary>收工奖励 +${r.bonus} · 明细</summary>${bonus}</details>` : reward}
     </div>`;
   }).join('');
@@ -572,6 +580,14 @@ $('summary').onchange = event => {
   render();
   playSound('card', activeRound ? 1.08 : 1);
   $('summary').querySelector(':checked').focus({preventScroll: true});
+};
+
+$('summary').onclick = event => {
+  const button = event.target.closest('.clear-round');
+  if (!button || button.disabled || !field || busy || drag?.active) return;
+  setRoute(Number(button.dataset.clear), []);
+  playSound('tap');
+  if (!event.detail) ($('summary').querySelector(':checked') || board.querySelector('.ready'))?.focus({preventScroll: true});
 };
 
 function bounce(el, from) {
@@ -681,6 +697,16 @@ function movePlant(from, to, dragged = false) {
   if (garden[from]) hop(from, b.left - a.left, b.top - a.top);
 }
 
+function setRoute(k, route) {
+  const expected = preview.count - routes[k].length + route.length;
+  routes[k] = route;
+  render();
+  if (preview.count < expected) {
+    $('pickHint').hidden = false;
+    $('pickHint').textContent = `取消催熟后，已移除 ${expected - preview.count} 株未成熟的蔬果`;
+  }
+}
+
 function pickCell(i, tap = false) {
   if (!field || busy || plots[i].disabled) return;
   const before = preview;
@@ -689,17 +715,13 @@ function pickCell(i, tap = false) {
   if (n >= 0 && !tap) return; // 划过已选作物不会撤回。
   if (n >= 0) route.splice(n, 1);
   else route.push(i);
-  routes[activeRound] = route;
-  render();
+  setRoute(activeRound, route);
   if (n >= 0) playSound('tap');
   else if (preview.extraCount > before.extraCount) {
     playSound('bonus');
     bounce($('summary').querySelector('.total'), .65);
   } else playSound('pick', 1 + (route.length - 1) * .055);
-  if (n >= 0 && before.count - preview.count > 1) {
-    $('pickHint').hidden = false;
-    $('pickHint').textContent = `取消催熟后，已移除 ${before.count - preview.count - 1} 株未成熟的蔬果`;
-  } else if (n < 0 && before.total > preview.total) {
+  if (n < 0 && before.total > preview.total) {
     const prior = before.rounds[activeRound];
     const reason = prior.pineapple ? '菠萝翻倍失效' : field[i].type === 'pear' ? '梨不再留田' :
       route.length === 4 && route.some(j => field[j].type === 'orange') ? '超过 3 株，橙子不再加价' : '收获顺序改变';
