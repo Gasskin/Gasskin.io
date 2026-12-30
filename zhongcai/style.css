@@ -336,16 +336,18 @@ body:has(.panel[hidden]) { align-items: center; }
 .badge:empty { display: none; }
 .power {
   position: absolute;
-  left: 0;
-  top: 3%;
+  left: 1%;
+  top: -22%;
   background: #326126;
   color: #fffbd6;
   border: 1px solid #f8ffbf;
   border-radius: 1em;
   box-shadow: 0 2px 2px #42200977;
-  font-size: max(10px, 1.65cqi);
+  font-size: max(9px, 1.55cqi);
+  line-height: 1.25;
   padding: 0 .32em;
 }
+.growing .power { top: -8%; }
 .second .badge { background: #145349; color: white; border-color: #d5fff0; }
 .pop .crop { visibility: hidden; }
 #score { display: inline-block; }

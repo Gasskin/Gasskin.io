@@ -12,7 +12,7 @@ const orders = [
 ];
 
 const keywords = {
-  额外收获: '按实际缩短的天数收取售价，可被复售。不占主动收获名额，不重置生长进度，也不发动收获技能。同轮多株向日葵效果不叠加。',
+  额外收获: '每让一株蔬果提前 1 天成熟，就赚一次它的售价，无须等到成熟。可被复售，不占主动收获名额，不重置进度，也不发动收获技能。同轮多株向日葵效果不叠加。',
   收获: '按点选顺序结算，每株每天只能主动收获一次。收获后立刻开始下一茬生长。',
   本轮: `每轮独立结算。第 2 单起每天最多两轮，合计最多主动收获 ${dailyLimit} 株。整轮生效的蔬果排在本轮任何位置都有效。`,
   成熟: '每天清晨自然生长 1 天，剩余天数降到 0 即可收获。自然成熟不会强化春笋。',
@@ -31,8 +31,8 @@ const crops = {
   carrot:      {name: '胡萝卜', grade: 1, price: 4, skill: '收获时，相邻蔬果催熟 <b>1 天</b>。'},
   melon:       {name: '西瓜', grade: 1, price: 24, wait: 3, skill: ''},
   durian:      {name: '榴莲', grade: 2, price: 48, wait: 5, skill: ''},
-  bamboo:      {name: '春笋', grade: 4, price: 5, wait: 2, skill: '收获时，相邻蔬果催熟 <b>{power} 天</b>。被催至成熟时，效果永久 <b>+1 天</b>。'},
-  sunflower:   {name: '向日葵', grade: 5, price: 5, skill: '本轮蔬果每被催熟 <b>1 天</b>，立即额外收获 <b>1 次</b>。'},
+  bamboo:      {name: '春笋', grade: 4, price: 5, wait: 2, skill: '收获时，相邻蔬果催熟 <b>{power} 天</b>。被催至成熟，催熟天数永久 <b>+1</b>。'},
+  sunflower:   {name: '向日葵', grade: 5, price: 5, skill: '本轮每催熟 <b>1 天</b>，就额外收获 <b>1 次</b>。'},
   corn:        {name: '玉米', grade: 1, price: 3, skill: '本轮每收获 1 株玉米，所有玉米售价 <b>+2</b>。'},
   garlic:      {name: '大蒜', grade: 2, price: 2, skill: '全价复售本轮最近收获的相邻蔬果。'},
 
