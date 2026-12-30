@@ -3,6 +3,8 @@
 :root {
   --ink: #4c2816;
   --paper: #fff8e5;
+  --paper-texture: url(assets/ui/paper.webp);
+  --meadow: url(assets/scene/meadow.webp);
   --leaf: #205a30;
   --lift: inset 0 2px 1px #fffdf29c, 0 2px #dab477, 0 4px 5px #713e1880;
   --green-lift: inset 0 1px 1px #ffffff50, 0 3px #123e1f, 0 5px 6px #412b1480;
@@ -16,7 +18,7 @@ body {
   place-items: center;
   background: #cce989;
   --depth: min(18svh, 17vw);
-  border-image: url(meadow.webp) 200 260 fill / 0 min(23vw, 25svh) var(--depth);
+  border-image: var(--meadow) 200 260 fill / 0 min(23vw, 25svh) var(--depth);
 }
 /* 地块和选苗使用相同的原色贴纸。 */
 .veg {
@@ -25,35 +27,14 @@ body {
   overflow: hidden;
   flex: none;
   aspect-ratio: 1;
+  background: var(--crop-sheet);
   filter: drop-shadow(0 2px 1px #49260766);
-}
-.veg::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 300%;
-  height: 200%;
-  background: url(crops.webp) 0 0 / 100% 100% no-repeat;
-}
-.cabbage::before, .corn::before { left: -100%; }
-.carrot::before, .garlic::before { left: -200%; }
-.melon::before, .corn::before, .garlic::before { top: -100%; }
-.fruit::before {
-  width: 600%;
-  height: 400%;
-  background-image: url(fruits.webp);
-}
-.produce::before { background-image: url(produce.webp); }
-.fruit::before, .produce::before {
-  left: var(--x);
-  top: var(--y);
 }
 .sr { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
 
 button, .order, .panel, dialog, li, #note, #pickHint, .plot small, .planted, .basket {
   background-color: var(--paper);
-  background-image: url(paper.webp);
+  background-image: var(--paper-texture);
   background-size: 560px;
   background-blend-mode: overlay;
 }
@@ -447,7 +428,7 @@ progress::-moz-progress-bar { background: var(--fill); border-radius: 99px; }
   inset: 0;
   border-radius: .38em;
   border: .09em solid #fff3b9;
-  background: var(--leaf) url(paper.webp) center / 460px;
+  background: var(--leaf) var(--paper-texture) center / 460px;
   background-blend-mode: overlay;
   box-shadow: inset 0 0 0 .07em #ffca4f, 0 .08em #b36618;
 }
@@ -469,7 +450,7 @@ li { flex: 1; justify-content: center; gap: .38em; font-size: 1.24em; padding: .
 li svg { width: 1.32em; stroke: #824414; stroke-width: 1.65; stroke-linejoin: round; filter: drop-shadow(0 1px .5px #4a281456); }
 li[aria-current] svg { stroke: #fff7d8; }
 li[aria-current], .primary, #note { background-color: var(--leaf); color: white; border-color: var(--leaf); box-shadow: var(--green-lift); }
-li[aria-current], .primary { background-image: linear-gradient(#ffffff20, transparent 75%), url(paper.webp); background-size: cover, 560px; background-blend-mode: normal, overlay; }
+li[aria-current], .primary { background-image: linear-gradient(#ffffff20, transparent 75%), var(--paper-texture); background-size: cover, 560px; background-blend-mode: normal, overlay; }
 h2 { font-size: 1.37em; margin: .7em 0 .45em; }
 .prompt-row { display: flex; align-items: center; gap: .65em; }
 #prompt { flex: 1; }
@@ -505,7 +486,7 @@ dialog:has(.uproot) .primary {
 .crop-card {
   position: relative;
   background-color: var(--stock);
-  background-image: linear-gradient(135deg, #ffffff70, transparent 55%, #ffffff29), url(paper.webp);
+  background-image: linear-gradient(135deg, #ffffff70, transparent 55%, #ffffff29), var(--paper-texture);
   background-size: cover, 400px;
   background-blend-mode: normal, overlay;
   border: 1.5px solid var(--edge);

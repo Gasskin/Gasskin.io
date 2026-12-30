@@ -23,7 +23,7 @@
   let context, music, effects, loop, bank;
   let visible = true;
   const audible = () => visible && !document.hidden && (levels.music || levels.effects);
-  const read = url => fetch(url).then(r => r.arrayBuffer()).catch(() => null);
+  const read = file => fetch('assets/audio/' + file).then(r => r.arrayBuffer()).catch(() => null);
   // 只预取短音。等玩家操作后才创建音频上下文、加载长配乐。
   const clips = levels.effects && read('sounds.mp3');
 

@@ -66,12 +66,9 @@ function showCards() {
 }
 
 function icon(type) {
-  const fruit = fruitTypes.includes(type);
-  const index = (fruit ? fruitTypes : produceTypes).indexOf(type);
-  const columns = fruit ? 6 : 3;
-  const sheet = index < 0 ? '' : fruit ? ' fruit' : ' produce';
-  const tile = index < 0 ? '' : ` style="--x:${index % columns * -100}%;--y:${Math.floor(index / columns) * -100}%"`;
-  return `<span class="veg ${type}${sheet}"${tile} aria-hidden="true"></span>`;
+  const [x, y] = cropAtlas.frames[type];
+  const step = 100 / Math.max(1, cropAtlas.grid - 1);
+  return `<span class="veg ${type}" style="background-position:${x * step}% ${y * step}%" aria-hidden="true"></span>`;
 }
 
 // 只存已确定的状态。播放过程中刷新会恢复待确认队列，不重发候选、不重复入账。
@@ -899,4 +896,6 @@ function finish(result, paid = false) {
   if (success) scatter();
 }
 
+document.documentElement.style.setProperty('--crop-sheet', `url("${cropAtlas.image}") 0 0 / ${cropAtlas.grid * 100}% auto no-repeat`);
+document.querySelector('h1').insertAdjacentHTML('afterbegin', icon('cabbage'));
 resume();

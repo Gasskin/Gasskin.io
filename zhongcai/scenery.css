@@ -24,7 +24,7 @@ body::before {
   position: absolute;
   inset: -.4vw calc(-1vw - 2px) 0;
   /* 连续绘制原图顶部 200 / 1024，避开摆动时的切片接缝。 */
-  background: url(meadow.webp) center top / 100% calc(var(--depth) * 5.12) no-repeat;
+  background: var(--meadow) center top / 100% calc(var(--depth) * 5.12) no-repeat;
   transform-origin: 50% 0;
 }
 .hedge::after {

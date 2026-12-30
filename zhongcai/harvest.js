@@ -1,25 +1,23 @@
-import { Application, Graphics, GraphicsContext, ImageSource, Rectangle, Sprite, Text, Texture } from './pixi-8.24.0.min.js';
+import { Application, Graphics, GraphicsContext, ImageSource, Rectangle, Sprite, Text, Texture } from './vendor/pixi-8.24.0.min.js';
 
 const canvas = document.getElementById('harvestFx');
 const app = new Application();
 const textures = {};
 
-async function loadSheet(url, columns, names) {
+async function loadSheet() {
   const sheet = new Image();
-  sheet.src = url;
+  sheet.src = cropAtlas.image;
   await sheet.decode();
   const source = new ImageSource({resource: sheet, autoGenerateMipmaps: true});
-  const size = sheet.width / columns;
-  names.forEach((name, i) => {
-    const frame = new Rectangle(i % columns * size, Math.floor(i / columns) * size, size, size);
+  const size = sheet.width / cropAtlas.grid;
+  for (const [name, [x, y]] of Object.entries(cropAtlas.frames)) {
+    const frame = new Rectangle(x * size, y * size, size, size);
     textures[name] = new Texture({source, frame});
-  });
+  }
 }
 
 await Promise.all([
-  loadSheet('crops.webp', 3, cropTypes.slice(0, 6)),
-  loadSheet('fruits.webp', 6, fruitTypes),
-  loadSheet('produce.webp', 3, produceTypes),
+  loadSheet(),
   app.init({
     canvas, autoStart: false, backgroundAlpha: 0, antialias: true,
     width: 1, height: 1, resolution: Math.min(devicePixelRatio, 2),

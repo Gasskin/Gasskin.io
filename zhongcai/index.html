@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="scenery.css">
   <script defer src="crops.js"></script>
+  <script defer src="assets/crops/atlas.js"></script>
   <script defer src="app.js"></script>
   <script defer src="sound.js"></script>
 </head>
@@ -15,8 +16,7 @@
   <main>
     <header>
       <h1>
-        <span class="veg cabbage" aria-hidden="true"></span>
-        <img src="title.webp" alt="疯狂菜园">
+        <img src="assets/ui/title.webp" alt="疯狂菜园">
       </h1>
       <button id="catalog" type="button" aria-haspopup="dialog" title="按构筑查看所有蔬果">
         <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -51,8 +51,8 @@
       <section class="field" aria-label="菜地">
         <svg class="scenery" viewBox="0 0 1374 1145" aria-hidden="true" focusable="false">
           <defs>
-            <image id="farm" href="farm.webp" width="1374" height="1145"/>
-            <image id="shovelSheet" href="shovel.webp" width="256" height="679"/>
+            <image id="farm" href="assets/scene/farm.webp" width="1374" height="1145"/>
+            <image id="shovelSheet" href="assets/scene/shovel.webp" width="256" height="679"/>
             <!-- 按原图坐标裁出树冠。固定层保留树干、房子和围栏，接缝藏在枝叶下。 -->
             <clipPath id="still">
               <path clip-rule="evenodd" d="M0 0H1374V1145H0Z

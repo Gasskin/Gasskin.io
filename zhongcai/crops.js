@@ -21,7 +21,7 @@ const keywords = {
   满篮: '本轮收获至少 5 株，售价与复售收入合计翻倍一次。收获的蔬果中有椰子时，凑齐 3 种蔬果也能满篮。'
 };
 
-// 按贴纸图的行列排列。关键词和提醒字自动着色，b 标记效果数值。
+// 键名也是存档 ID 和贴纸源文件名。关键词和提醒字自动着色，b 标记效果数值。
 const crops = {
   pepper:      {name: '辣椒', grade: 1, price: 2, skill: '下一次收获的售价 <b>×2</b>。'},
   cabbage:     {name: '白菜', grade: 1, price: 5, skill: '收获后，基础售价永久 <b>+1</b>。'},
@@ -63,8 +63,6 @@ const crops = {
   grape:       {name: '葡萄', grade: 5, price: 5, skill: '收工奖励为留田蔬果中最高售价的 <b>2 倍</b>。'}
 };
 const cropTypes = Object.keys(crops);
-const fruitTypes = cropTypes.slice(6, 28);
-const produceTypes = cropTypes.slice(28);
 
 // 图鉴和新发牌共用这份名单。组内按品质排列，名单外的蔬果只兼容旧存档。
 const cropGroups = [
@@ -78,7 +76,7 @@ const cropGroups = [
   ['通用', '补收入、放大售价或提前满篮', ['pepper', 'banana', 'coconut']]
 ];
 const available = cropGroups.flatMap(([, , types]) => types);
-// 同品质仍按贴纸顺序抽取，调整图鉴排序不影响发牌。
+// 同品质按蔬果定义顺序抽取，调整图鉴或图集排序不影响发牌。
 const grades = [1, 2, 3, 4, 5].map(g => cropTypes.filter(t => crops[t].grade === g && available.includes(t)));
 
 function drawSeeds(order) {

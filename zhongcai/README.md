@@ -1,6 +1,6 @@
 # 疯狂菜园｜种菜、自由安排收菜顺序
 
-蔬果构筑原型 v0.10.2 · 2026-12-30 · [核心设计](核心设计.md) · [《猫神牧场》研究与证据](猫神牧场研究.md) · [《幸运房东》研究与试算](幸运房东研究.md) · [在线试玩](https://gasskin.github.io/Gasskin.io/#zhongcai)
+蔬果构筑原型 v0.10.3 · 2026-12-30 · [核心设计](核心设计.md) · [《猫神牧场》研究与证据](猫神牧场研究.md) · [《幸运房东》研究与试算](幸运房东研究.md) · [在线试玩](https://gasskin.github.io/Gasskin.io/#zhongcai)
 
 **本轮范围**　用 20 天扩建菜园和现有 30 种蔬果验证「发现组合 → 选择方向 → 打破常规」。白、绿、蓝、紫卡每张保留一个主要效果。扩地节奏、技能与订单试算见[总体规划](总体规划.md)第 02、04 节。图鉴按构筑分类，选苗仍从全部已开放的品种中混抽。[数值试算表](数值试算.xlsx)保留扩建与旧版本的对照。特殊地块、天气、道具、寿命与搞怪变体留待以后评估。
 
@@ -67,12 +67,36 @@
 | 菠萝 → 椰子 → 橙子 | (5 + 2 + 18 × 4) × 2 = **158** | 椰子用三种触发满篮，和菠萝一起放大压轴 |
 | 无花果 → 葡萄，留一株标价 22 的西瓜 | 4 + 5 + 22 + 44 = **75** | 第二轮收走西瓜，两笔奖励都取消，合计 31 |
 
-**美术方向**　采用 A 款弯辣椒的笑脸和粗白描边，用哑光卡纸、层叠色纸与轻投影表现厚度。避免明显瓦楞、卷角和重阴影。保留 HTML 和 CSS 的交互地块，背景与底座分开绘制。田里、选苗、图鉴和动画共用原色贴纸。`crops.webp` 是原六种，`fruits.webp` 是其后 22 种，`produce.webp` 是本版新增的 5 种，顺序与 `crops.js` 一致。田里的地块、贴图、价签和收菜队列均不表现品质，操作状态独立高亮。
+**美术方向**　采用 A 款弯辣椒的笑脸和粗白描边，用哑光卡纸、层叠色纸与轻投影表现厚度。避免明显瓦楞、卷角和重阴影。保留 HTML 和 CSS 的交互地块，背景与底座分开绘制。田里、选苗、图鉴和动画共用原色贴纸。所有蔬果使用同一张[贴纸图集](assets/crops/atlas.webp)，按蔬果 ID 取图。田里的地块、贴图、价签和收菜队列均不表现品质，操作状态独立高亮。
+
+### 美术资源与换图流程
+
+| 位置 | 内容 | 维护方式 |
+|---|---|---|
+| [单张源图](.art/crops/) | 每种蔬果一张透明图 | 文件名与 [crops.js](crops.js) 中的 ID 一致，例如 `lychee.webp` |
+| [蔬果图集](assets/crops/) | `atlas.webp` 和 [坐标表](assets/crops/atlas.js) | 由[打包工具](.art/pack.cjs)一起生成，界面与 PixiJS 共用 |
+| [场景](assets/scene/) | 农场、草地、铲子和土堆 | SVG 在 `index.html` 中裁切场景，草地由 `style.css` 的 `--meadow` 复用 |
+| [界面](assets/ui/) | 标题和纸纹 | 标题在 `index.html`，纸纹统一用 `--paper-texture` |
+| [音频](assets/audio/) | 配乐、音效带 | `sound.js` 内的 `cues` 指定各音效的起点 |
+| [第三方库](vendor/) | PixiJS | 首次进入收菜阶段按需加载 |
+
+**替换贴纸**　保留原 ID，更换同名源图。每个 ID 只放一张带透明通道的正方形 PNG 或 WebP，边长至少 320 像素，轮廓四周留透明间距。打包后每格 320 像素。原六张 512 像素的贴纸在源目录保留原尺寸。
+
+**新增品种**　在 `crops.js` 的 `crops` 增加定义，放入同名源图。要加入新发牌和图鉴，再将 ID 加到 `cropGroups`。新机制仍需实现结算逻辑。已有 ID 也用于存档，退出卡池时保留定义和贴纸。现有 30 种可抽取，另有柠檬、红枣、柚子仅为旧存档保留。
+
+**打包**　在 `zhongcai/` 下执行。仅制作图集需要 Node.js 和 sharp，网页运行和 Pages 部署无需安装。根目录构建会跳过 `.art/`。
+
+```sh
+npm install --prefix .art --no-save --no-package-lock sharp@0.35.5
+node .art/pack.cjs
+```
+
+首次安装后只需执行第二行。工具校验缺图、重名、未配置图片和尺寸，再按 ID 排序，计算行列并写入图像版本号。一起提交源图、图集和坐标表。调整图鉴顺序或卡牌数值无需重新打包。
 
 <details>
 <summary>五种新蔬果 · 内置图像生成工具的提示词</summary>
 
-沿用[原水果贴纸](fruits.webp)的纸张、表情和白边。将五张透明贴纸按原顺序装入[新图集](produce.webp)，每格 320 像素，右下格留空。
+沿用[水果贴纸](.art/crops/strawberry.webp)的纸张、表情和白边。以下是最初制作这五种蔬果时的排版要求，现已分成五张源图，统一打包。
 
 > Create ONE transparent game sprite sheet adding exactly five NEW smiling fruit and vegetable stickers matching the provided reference sheet. Use the reference ONLY for the specific art direction, not its layout. Output a landscape 3:2 canvas, one single flat orthographic atlas of THREE equal columns by TWO equal rows. Each sprite is individually isolated with fully transparent gutters, centered precisely in its own square cell, occupying about 82 percent of that cell's width or height. NO other background or cast shadows. Each has a smooth thick pure white die cut border just like the reference. No typography, no labels, no grid lines, no lettering, no tools, no numbers.
 > Use EXACTLY these five subjects, read left to right. Top row: (1) a pea pod, a fresh bright green smiling open curved pea pod slanting gently upwards, with three round lime green peas nestled in the pod and a single face in the middle, a tiny curled tendril. (2) a single big rich cobalt BLUEBERRY, cute rounded ball with a small dark indigo five-point calyx on top and tiny green leaf. (3) a single squat round ribbed vivid orange PUMPKIN with a stubby curling green stem. Bottom row: (4) a ripe warm pink heart-shaped PEACH with a darker pink central fold and two green leaves, (5) a neat hanging bunch of round violet purple GRAPES with one green grape leaf, tightly clustered triangular silhouette, ONE smiling face for the whole bunch. (6) the bottom right cell is completely EMPTY and transparent.
@@ -83,7 +107,7 @@
 <details>
 <summary>纸雕铲子 · 内置图像生成工具的提示词</summary>
 
-以 [菜园原画](farm.webp) 为参照，透明底的[铲子和土堆](shovel.webp)共用一张图。上半部分的铲子可以拔起或拖动，下半部分的土堆和嫩叶固定在草地上。
+以 [菜园原画](assets/scene/farm.webp) 为参照，透明底的[铲子和土堆](assets/scene/shovel.webp)共用一张图。上半部分的铲子可以拔起或拖动，下半部分的土堆和嫩叶固定在草地上。
 
 > 用附图中小屋和栅栏的手工卡纸质感，制作同一座菜园缺少的纸雕铲子。透明竖版精灵图，只有一个道具的两个可独立叠放的部件，上下排开，之间留出清晰透明间隔。上部为一把完整、竖直、正面朝向观众的短柄园艺铲，握把朝上，铲尖朝下，整把长宽比约 2.65 比 1。握把是房顶同色的珊瑚红厚纸，圆角 D 形镂空。短而粗的杆用木栅栏的暖蜂蜜色卡纸。宽大铲头占总长约三分之一，两片蓝绿色卡纸沿中线对折，左侧浅松石绿，右侧接近小屋的青绿色门，顶边微弯，底端圆润收尖。纸片接缝处用一粒金黄圆纸铆钉。下部是单独的一小撮扁扁的棕色纸土，宽度稍大于铲头，几块可可色纸片层叠为低矮的小土丘，一端长一对和苹果树叶同色、对折的小嫩叶。铲尖与土丘完全分开。所有部件都是用同样的厚彩色卡纸剪贴而成，有细密真实的纸浆纤维、轻微手剪不规则边缘、可见深一号同色纸边，左上柔光，在纸层之间留下细小暖色接触阴影。轮廓简洁、圆润、好认，缩小后仍清晰。只输出铲子和下方分离的土丘素材，背景和握把孔洞都完全透明。不要复刻场景，不画人物、文字、边框、底板、描边、白色贴纸边、金属反光、塑料光泽、卡通高光或外部投影。
 
@@ -92,7 +116,7 @@
 <details>
 <summary>纸雕标题 · 内置图像生成工具的提示词</summary>
 
-透明背景生成，网页使用压缩后的 [title.webp](title.webp)。
+透明背景生成，网页使用压缩后的 [title.webp](assets/ui/title.webp)。
 
 > 为纸雕种菜游戏设计一枚横向标题贴纸，透明背景。仅写简体中文「疯狂菜园」四个字，不要引号，按 疯 狂 菜 园 的顺序排成紧凑一行。疯狂用蜜橘橙红色，菜园用浓郁的深叶绿。特粗圆润、活泼微错落的手绘字，笔画清晰，适合手机小尺寸。奶油白模切厚纸包边，焦糖色薄侧边，细腻的哑光彩色卡纸纤维，左上方柔光，有真实纸层投影。字角点缀一对小嫩叶和两颗金色小闪星。正视，整个图案宽高约 3.4:1，占满画面宽度，四周只留细小安全边距。不要其他文字、人物、蔬果角色、场景或底板。
 
@@ -100,11 +124,11 @@
 
 **声音设置**　首次操作后响起 96 秒的原创循环配乐。点「重开」左侧的喇叭，可单独调节或关闭背景音乐、操作音效。音量单独保存在浏览器中，重开保留设置。切到站内其他工具或隐藏标签页时暂停声音。开启系统的「减少动态效果」仍能听到结算提示。
 
-**声音资源**　`sound.js` 用 Web Audio 分别控制 `garden.mp3` 和 `sounds.mp3`。配乐、拟音和交单短曲用 Sound 生成，短音经过剪辑、合成和混音，合为一条音效带。连选音高随本轮株数上升，满篮、复售、金币入账和交单分别有提示音。音频加载失败不影响游玩。
+**声音资源**　`sound.js` 用 Web Audio 分别控制 `assets/audio/garden.mp3` 和 `assets/audio/sounds.mp3`。配乐、拟音和交单短曲用 Sound 生成，短音经过剪辑、合成和混音，合为一条音效带。连选音高随本轮株数上升，满篮、复售、金币入账和交单分别有提示音。音频加载失败不影响游玩。
 
 **卡纸动效**　保留原画的轮廓和姿势。落苗扬起土粒和叶片，点选互换时两株沿错开的弧线移动。收菜时蔬果整张弹起，翻倍和复售分别闪出金光、紫光，金币飞入钱包。金边横幅展示全天总收入，成功交单会从菜地两侧撒出彩纸。
 
-**环境动画**　SVG 从 `farm.webp` 里取出两种朝向的完整小鸡和树冠，换底图时需核对树干和栅栏接缝。`scenery.css` 让灌木和树冠缓慢移动，四只小鸡各自小跳，收菜金额出现时前排两只依次跳起。环境层不接收点击，平时无需启动 PixiJS 渲染。开启系统的「减少动态效果」后场景保持静止。
+**环境动画**　SVG 从 `assets/scene/farm.webp` 里取出两种朝向的完整小鸡和树冠，换底图时需核对树干和栅栏接缝。`scenery.css` 让灌木和树冠缓慢移动，四只小鸡各自小跳，收菜金额出现时前排两只依次跳起。环境层不接收点击，平时无需启动 PixiJS 渲染。开启系统的「减少动态效果」后场景保持静止。
 
 **收菜演出**　`crops.js` 负责发牌、生长与计价。`app.js` 负责操作、订单和本机续玩。`harvest.js` 使用 PixiJS 在透明画布上播放拔菜、技能传递、金币与纸屑，跟随地块与钱包的位置。辣椒把火苗送给下一次收获的蔬果，触发复售时从实际目标接收影子，绿叶只飞往生长时间确实缩短的菜。演出不参与计价。
 
