@@ -636,7 +636,7 @@ dialog:has(.uproot) .primary {
 .basket:has(input:focus-visible) { outline: 3px solid #156dbb; outline-offset: 2px; }
 .basket label { display: contents; }
 .basket label::before { content: ''; position: absolute; inset: 0; }
-.basket .clear-round { grid-area: 1 / 2; align-self: center; margin-block: -.18em; }
+.basket .clear-round { grid-area: 1 / 2; align-self: center; }
 .basket :where(.chain, .empty, .combo, .reward) { grid-column: 1 / -1; }
 .basket details { position: relative; }
 .basket-head { display: flex; align-items: center; gap: .38em; color: var(--accent); }
@@ -855,7 +855,7 @@ dialog:has(.catalog) .primary { padding: .4em 1em; }
   .chain { margin: 0; font-size: 10px; }
   .chain b { font-size: 11px; }
   .basket { font-size: 14px; padding: .22em .5em; }
-  .basket .chain { font-size: 11px; margin: 0; }
+  .basket .chain { font-size: 11px; }
   .basket .chain b { font-size: 11px; }
   .basket .long b { font-size: 10px; }
   .basket .empty { padding: .45em 0; }
@@ -906,7 +906,7 @@ dialog:has(.catalog) .primary { padding: .4em 1em; }
   .basket-head strong { grid-area: 1 / 4 / 3 / 5; }
   .basket .clear-round { grid-area: 1 / 5 / 3 / 6; }
   .basket .chain, .basket .empty { grid-area: 1 / 3 / 3 / 4; padding: 0; gap: 0; }
-  .basket .chain { flex-wrap: wrap; }
+  .basket .chain { flex-wrap: wrap; margin: 0; }
   .basket .chain > span { min-width: 15px; max-width: 2.35em; }
   .basket .chain b, .basket .chain span + span::before { display: none; }
   .basket:has(.reward) .chain { grid-row: 1; }
