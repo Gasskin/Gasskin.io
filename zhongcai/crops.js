@@ -42,7 +42,7 @@ const crops = {
 
   plum:        {name: '李子', grade: 2, price: 6, skill: '本轮首次被复售时，收工奖励 <b>+8</b>。'},
   date:        {name: '红枣', grade: 2, price: 3, skill: '本轮每复售 1 种蔬果，收工奖励 <b>+4</b>。'},
-  lychee:      {name: '荔枝', grade: 1, price: 6, wait: 1, skill: `每被复售 1 次，基础售价永久 <b>+${lycheeGrowth}</b>。`},
+  lychee:      {name: '荔枝', grade: 1, price: 6, skill: `每被复售 1 次，基础售价永久 <b>+${lycheeGrowth}</b>。`},
   longan:      {name: '龙眼', grade: 3, price: 4, skill: '半价复售本轮最近收获的蔬果，最多 <b>2 株</b>。'},
   passion:     {name: '百香果', grade: 3, price: 5, skill: '接力时，基础售价永久 <b>+3</b>。'},
   bell:        {name: '彩椒', grade: 2, price: 4, skill: '本轮每接力 1 步，售价 <b>+2</b>。'},
