@@ -195,7 +195,7 @@ export function play(steps, events) {
   }
 
   let start = 0;
-  steps.forEach(({type, income, growth, echoes, round, multiplier, boost}, n) => {
+  steps.forEach(({type, income, growth, echoes, extra, round, multiplier, boost}, n) => {
     const pos = positions[n];
     const next = steps[n + 1]?.round === round ? positions[n + 1] : null;
     const boosted = boost > 1;
@@ -220,9 +220,9 @@ export function play(steps, events) {
       o.scale.set(s * (1 - .1 * press));
     });
     if (boosted || echo) {
-      flash(pos, start + 96, boosted ? 0xffdb61 : 0xefbdff);
-      const effect = [boosted && '×' + boost, echo && '复售'].filter(Boolean).join(' ');
-      label(pos, start, effect, boosted ? 0xffcc51 : 0xe7caff, 1);
+      flash(pos, start + 96, boosted || extra ? 0xffdb61 : 0xefbdff);
+      const effect = [boosted && '×' + boost, echo && (extra ? '复售两次' : '复售')].filter(Boolean).join(' ');
+      label(pos, start, effect, boosted || extra ? 0xffcc51 : 0xe7caff, 1);
     }
     burst(pos, start + 170, type === 'melon' ? [0xf4523f, 0xb8e74a, 0xffffff, 0x4aaa4c] : paper);
     label(pos, start + 365, '+' + income, 0xffed77, .3);

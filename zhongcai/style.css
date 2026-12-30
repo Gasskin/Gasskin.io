@@ -564,6 +564,7 @@ dialog:has(.uproot) .primary {
 #cropTip .desc { font-size: .9em; }
 .tip-detail {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: .35em;
   border-top: 1px dashed var(--edge);

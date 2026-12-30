@@ -6,7 +6,8 @@ const dialog = document.querySelector('dialog');
 const goal = document.querySelector('progress');
 const finalDay = orders.length * daysPerOrder;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const saveKey = 'zhongcai:orders:v1';
+// 五张复售牌独立开局，休耕前的 v1 进度原样保留。
+const saveKey = 'zhongcai:orders:v2';
 const termPattern = new RegExp(Object.keys(keywords).join('|'), 'g');
 let effects;
 let playSound = () => {}; // 音频不可用时仍可照常种菜和结算。
@@ -78,12 +79,12 @@ function icon(type) {
   return `<span class="veg ${type}" style="background-position:${x * step}% ${y * step}%" aria-hidden="true"></span>`;
 }
 
-// 只存已确定的状态。播放过程中刷新会恢复待确认队列，不重发候选、不重复入账。
-function save() {
+// 含金桔的结算先落盘再播放，刷新时直接入账，不重新抽取结果。
+function save(settlement) {
   try {
     if (ended) return localStorage.removeItem(saveKey);
     const spot = field ? field.findIndex((p, i) => p !== garden[i]) : null;
-    localStorage.setItem(saveKey, JSON.stringify({day, score, targets, receipts, garden, hand, seed, spot, routes, activeRound}));
+    localStorage.setItem(saveKey, JSON.stringify({day, score, targets, receipts, garden, hand, seed, spot, routes, activeRound, settlement}));
   } catch { /* 存储不可用时仍可在当前页面完成一局。 */ }
 }
 
@@ -93,24 +94,15 @@ function resume() {
   try {
     const data = JSON.parse(localStorage.getItem(saveKey));
     if (!data) return newGame();
-    ({day, score, receipts, garden, hand, seed} = data);
-    // 旧存档已经种下第一株就保留原订单，空田开局用新的目标。
-    targets = data.targets || (day === 1 && data.spot === null ? orders.map(o => o.goal) : [85, 400, 700, 1000]);
+    ({day, score, targets, receipts, garden, hand, seed, routes} = data);
     if (targets.length !== orders.length || !targets.every(Number.isSafeInteger)) return newGame();
-    routes = data.routes || [data.route || []]; // 旧版单轮存档沿用原顺序。
     activeRound = day > daysPerOrder && data.activeRound === 1 ? 1 : 0;
     if (receipts.length !== day - 1 || garden.length !== side ** 2 || !hand.length || hand.length > 3) return newGame();
-    // v0.9 的香蕉用 7 / 3 区分首收和已收，更新底价时保留首收状态。
-    for (const p of garden) {
-      if (p?.type === 'carrot' && p.price === 4) p.price = crops.carrot.price;
-      if (p?.type === 'mango' && p.price === 5) p.price = crops.mango.price;
-      if (p?.type === 'banana' && (p.price === 7 || p.price === 3)) p.price += 1;
-    }
     ended = false;
     field = data.spot === null ? null : garden.slice();
     if (field && data.spot >= 0) field[data.spot] = plant(seed);
     showCards();
-    render();
+    render(data.settlement);
   } catch {
     newGame();
   }
@@ -214,6 +206,13 @@ function plotInfo(i) {
   return {p, k, n, wait, price, resale};
 }
 
+function resaleDetail(round, n) {
+  const {from, half, percent, amount} = round.echoes[n][0];
+  const name = crops[field[round.route[from]].type].name;
+  const factor = percent > 100 ? ' ×' + percent / 100 : '';
+  return `${half ? '半价' : '全价'}复售第 ${from + 1} 株${name}${factor}，+${amount}`;
+}
+
 let tipTimer;
 function closeTipOnEscape(event) {
   if (event.key === 'Escape') hideCropTip();
@@ -232,8 +231,9 @@ function showCropTip(anchor) {
   cropTip.dataset.grade = crops[p.type].grade;
   cropTip.innerHTML = cardFace(p.type, price, wait, 'tip-skill');
   if (n >= 0) {
+    const detail = resale ? `<b>${resaleDetail(preview.rounds[k], n)}</b>` : '';
     cropTip.querySelector('.copy').insertAdjacentHTML('beforeend',
-      `<span class="tip-detail">第 ${k + 1} 轮 · 第 ${n + 1} 株${resale ? `<b>复售 +${resale}</b>` : ''}</span>`);
+      `<span class="tip-detail">第 ${k + 1} 轮 · 第 ${n + 1} 株${detail}</span>`);
   }
   const box = anchor.getBoundingClientRect();
   const top = Math.min(box.top, anchor.querySelector('.veg').getBoundingClientRect().top);
@@ -331,7 +331,7 @@ function displayScore(value) {
   goal.value = value;
 }
 
-function render() {
+function render(settlement) {
   const index = orderIndex();
   const due = (index + 1) * daysPerOrder;
   $('day').textContent = `第 ${day} / ${finalDay} 天`;
@@ -339,6 +339,7 @@ function render() {
   goal.max = targets[index];
   $('target').textContent = goal.max;
   displayScore(score);
+  if (settlement) return finish(settlement, true);
   document.querySelectorAll('ol li').forEach((li, i) => {
     if (i === (field ? 1 : 0)) li.setAttribute('aria-current', 'step');
     else li.removeAttribute('aria-current');
@@ -351,6 +352,7 @@ function render() {
   const yesterday = receipts.at(-1);
   $('note').textContent = yesterday ? `昨天收了 ${yesterday.count} 株，赚了 ${yesterday.total} 金币` :
     '收菜顺序由你定，满 5 株收益翻倍！';
+  if (yesterday?.chances) $('note').textContent += ` · 金桔触发 ${yesterday.hits}/${yesterday.chances} 次`;
   if (day > 1 && day % daysPerOrder === 1) {
     const o = orders[index];
     $('note').textContent = `第 ${index} 单完成！` + (index < 3 ? `菜地已扩至 ${o.rows}×${o.cols}` : '还有 5 天，冲刺最后一单！');
@@ -365,7 +367,7 @@ function render() {
   if (due === day) {
     const gap = goal.max - score - (preview?.total || 0);
     $('note').textContent = !field ? '今天交单，点「下一天」结算本单' :
-      gap > 0 ? `今天交单，按此顺序还差 ${gap} 金币` : '本单已达标，点「下一天」交单';
+      gap > 0 ? `今天交单，${preview.chances ? '保底收入' : '按此顺序'}还差 ${gap} 金币` : '本单已达标，点「下一天」交单';
   }
   $('choices').hidden = !!field;
   $('explain').hidden = !!field;
@@ -401,8 +403,9 @@ function render() {
   $('collect').onclick = collect;
 }
 
-function showHarvest(options) {
+function showHarvest(options, settled = false) {
   const {rounds, count, total} = preview;
+  const uncertain = preview.chances && !settled;
   const dual = rounds.length === 2;
   const remaining = dailyLimit - count;
   const current = routes[activeRound];
@@ -410,11 +413,11 @@ function showHarvest(options) {
     options ? '点选成熟的蔬果，先点先收' : '切回另一轮就能取消选择';
   if (current.length) {
     const r = rounds[activeRound], i = current.at(-1);
-    const from = r.echoes.at(-1);
     const type = field[i].type;
-    if (from.length) {
-      const name = from.length === 1 ? crops[field[current[from[0]]].type].name : '';
-      $('pickHint').textContent = `本次复售${name}，收入 +${r.income[i] - r.prices.at(-1)}`;
+    if (r.echoes.at(-1).length) {
+      $('pickHint').textContent = resaleDetail(r, current.length - 1);
+    } else if (type === 'garlic') {
+      $('pickHint').textContent = '本轮还没收过相邻蔬果，大蒜无法复售';
     } else if (type === 'pepper' && options) {
       $('pickHint').textContent = '辣椒让下一次收获的售价翻倍';
     } else if (preview.growth[i]) {
@@ -434,7 +437,7 @@ function showHarvest(options) {
     } else if (type === 'pumpkin') {
       const kept = neighbors(i).filter(j => preview.next[j]?.wait === 0).length;
       $('pickHint').textContent = `南瓜旁有 ${kept} 株留田，${kept ? '售价 +' + 5 * kept : '每留 1 株加 5 金币'}`;
-    } else if (current.length === 1 && (type === 'garlic' || type === 'cherry' || type === 'longan')) {
+    } else if (current.length === 1 && (type === 'cherry' || type === 'longan')) {
       $('pickHint').textContent = '排第一就无法复售，再点可撤回';
     }
   }
@@ -448,7 +451,7 @@ function showHarvest(options) {
     const price = nextPrice(p);
     if (price > field[i].price) rises.push(`${crops[p.type].name} ${field[i].price}→${price}`);
   });
-  const growth = rises.length ? `<p class="growth">明天涨价　${rises.join('、')}</p>` : '';
+  const growth = rises.length ? `<p class="growth">明天${uncertain ? '保底' : ''}涨价　${rises.join('、')}</p>` : '';
   if (!count && (!dual || !options)) {
     const planted = seed ? `<div class="planted">${icon(seed)}<b>已种下${crops[seed].name}</b><span class="desc">${describe(crops[seed].skill)}</span></div>` : '';
     const hint = options ?
@@ -472,8 +475,8 @@ function showHarvest(options) {
     if (r.steps && r.relayUsed) tags.push(`<span>接力 ${r.steps} 步${r.segments ? ' · ' + r.segments + ' 段' : ''}</span>`);
     if (r.doubled.length) tags.push(`<span class="special">蓝莓 · 第 ${r.doubled.join('、')} 株 ×2</span>`);
     if (preview.left.count === 1 && r.route.some(i => field[i].type === 'peach')) tags.push('<span class="special">留田 1 株 · 桃子 +10</span>');
-    if (r.peak) tags.push(`<span class="special">金桔 ${r.peak} 金币/次</span>`);
-    if (r.pomelos) tags.push(`<span class="special">柚子 +${r.pomelos} 次</span>`);
+    if (r.step && r.resales) tags.push(`<span class="special">柚子 · 每次 +${r.step}%</span>`);
+    if (r.chances) tags.push(`<span class="special">金桔 · ${settled ? '额外复售 ' + r.hits + ' 次' : r.chances + ' 笔各有 ' + kumquatChance + '% 概率追加复售'}</span>`);
     if (r.dragonSales) tags.push(`<span class="special">火龙果 +${r.dragonSales} 次</span>`);
     if (r.berrySales) tags.push(`<span class="special">杨梅 +${r.berrySales} 次</span>`);
     if (r.pineapple) tags.push('<span class="special">菠萝 压轴 ×4</span>');
@@ -493,7 +496,7 @@ function showHarvest(options) {
           <input type="radio" name="round" value="${k}" aria-label="${name}" ${activeRound === k ? 'checked' : ''}>
           <b>${name}</b><span>${n} 株</span>
           ${r.multiplier > 1 ? `<em>${n < 5 ? '椰子' : '满篮'} ×2</em>` : ''}
-          <strong><i class="coin"></i>${r.total}</strong>
+          <strong>${r.chances && !settled ? '保底 ' : ''}<i class="coin"></i>${r.total}</strong>
         </span>
         ${n ? row : `<span class="empty">${empty}</span>`}
         ${combo}
@@ -504,7 +507,8 @@ function showHarvest(options) {
   const parts = dual ? rounds.filter(r => r.route.length).map(r => r.total) :
     [rounds[0].subtotal + (rounds[0].multiplier > 1 ? ' × 2' : '')];
   if (!dual && rounds[0].bonus) parts.push(rounds[0].bonus);
-  const detail = parts.length > 1 || (!dual && rounds[0].multiplier > 1) ? parts.join(' + ') + ' = ' : '预计 +';
+  const detail = uncertain ? '保底 +' : settled ? '合计 +' :
+    parts.length > 1 || (!dual && rounds[0].multiplier > 1) ? parts.join(' + ') + ' = ' : '预计 +';
   $('summary').innerHTML = `${cards}${growth}<p class="total" aria-live="polite">${detail}${total} 金币</p>`;
 }
 
@@ -757,6 +761,12 @@ for (const host of [$('choices'), board.parentElement]) {
 
 async function collect() {
   if (!field || busy || drag?.active) return;
+  if (preview.chances) {
+    preview = harvest(field, routes, day, Math.random);
+    const {next, count, total, chances, hits} = preview;
+    save({next, count, total, chances, hits});
+    if (!reduceMotion.matches) showHarvest(showField(), true);
+  }
   if (!preview.count || reduceMotion.matches) return finish(preview);
   busy = true;
   $('restart').disabled = $('catalog').disabled = true;
@@ -787,7 +797,8 @@ async function collect() {
   const steps = result.rounds.flatMap((r, k) => r.route.map((i, n) => ({
     cell: plots[i], type: field[i].type, round: k, number: n + 1,
     growth: result.growth[i]?.map(j => plots[j]),
-    echoes: r.echoes[n].map(from => from + (k ? result.rounds[0].route.length : 0)),
+    echoes: r.echoes[n].filter(sale => !sale.extra).map(({from}) => from + (k ? result.rounds[0].route.length : 0)),
+    extra: r.echoes[n].some(sale => sale.extra),
     boost: r.boosts[n], multiplier: r.multiplier, income: r.income[i] * r.multiplier
   })));
 
@@ -831,7 +842,7 @@ async function collect() {
         playSound(echoes.length ? 'echo' : 'pull', 1 + (number - 1) * .035);
         if (number === 1 && radios.length) radios[round].checked = true;
         const label = routes.length > 1 ? `第 ${round + 1} 轮` : '正在收菜';
-        $('prompt').textContent = `${label} · ${number} / ${routes[round].length}`;
+        $('prompt').textContent = steps[n].extra ? '金桔触发，额外复售 1 次！' : `${label} · ${number} / ${routes[round].length}`;
         items[n].classList.add('sold');
         steps[n].cell.classList.add('pop');
       },
@@ -862,7 +873,7 @@ async function collect() {
 function finish(result, paid = false) {
   score += result.total;
   garden = result.next;
-  receipts.push({count: result.count, total: result.total});
+  receipts.push({count: result.count, total: result.total, chances: result.chances, hits: result.hits});
   if (result.total && !paid) bounce($('score'), 1.4);
   busy = false;
   board.inert = false;
@@ -899,7 +910,7 @@ function finish(result, paid = false) {
   $('summary').innerHTML = targets.slice(0, orderIndex() + 1).map((target, i) =>
     `<div class="line">第 ${i + 1} 单 <strong>${sum(receipts.slice(i * daysPerOrder, (i + 1) * daysPerOrder))} / ${target}</strong></div>`).join('') +
     `<p class="total">${day} 天收入 ${sum(receipts)} 金币</p>`;
-  $('note').textContent = success ? '四张订单都完成了！再试试其他搭配吧' : '先收获辣椒，再收获售价最高的蔬果，最后用大蒜复售。';
+  $('note').textContent = success ? '四张订单都完成了！再试试其他搭配吧' : '把大蒜种在荔枝旁，先收荔枝，再收樱桃和大蒜。';
   $('actions').innerHTML = '<button class="primary" id="retry">再玩一局</button>';
   $('retry').onclick = newGame;
   if (success) scatter();
