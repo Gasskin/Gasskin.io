@@ -64,28 +64,22 @@ const crops = {
 };
 const cropTypes = Object.keys(crops);
 
-// 图鉴和新发牌共用这份名单。组内按品质排列，名单外的蔬果只兼容旧存档。
-const cropGroups = [
-  ['复售', '让收过的蔬果再卖一次', ['garlic', 'cherry', 'plum', 'lychee', 'longan', 'pomegranate', 'kumquat', 'bayberry']],
-  ['接力', '顺着相邻地块，换着品种收', ['strawberry', 'bell', 'pea', 'passion', 'blueberry', 'mango', 'dragon']],
-  ['留田', '把成熟的蔬果留在地里', ['melon', 'pear', 'persimmon', 'pumpkin', 'peach', 'fig', 'grape']],
-  ['单株养成', '反复收获同一株，越收越值钱', ['cabbage']],
-  ['短篮', '少收几株，单独凑一篮', ['orange', 'pineapple']],
-  ['同种聚集', '把同品种的蔬果放在一轮收', ['corn']],
-  ['催熟', '让生长中的蔬果提前成熟', ['carrot']],
-  ['通用', '补收入、放大售价或提前满篮', ['pepper', 'banana', 'coconut']]
-];
+// 发牌和图鉴只开放这里列出的 [组名, 说明, 蔬果 ID 列表]。空名单保留所有定义和资源。
+const cropGroups = [];
 const available = cropGroups.flatMap(([, , types]) => types);
 // 同品质按蔬果定义顺序抽取，调整图鉴或图集排序不影响发牌。
 const grades = [1, 2, 3, 4, 5].map(g => cropTypes.filter(t => crops[t].grade === g && available.includes(t)));
 
 function drawSeeds(order) {
   const hand = [];
+  const pools = grades.map(types => types.slice());
   while (hand.length < 3) {
-    let roll = Math.random() * 100;
-    const grade = order.weights.findIndex(weight => (roll -= weight) < 0);
-    const pool = grades[grade].filter(t => !hand.includes(t));
-    hand.push(pool[Math.floor(Math.random() * pool.length)]);
+    const weights = order.weights.map((weight, i) => pools[i].length ? weight : 0);
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+    if (!total) break;
+    let roll = Math.random() * total;
+    const pool = pools[weights.findIndex(weight => (roll -= weight) < 0)];
+    hand.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
   }
   return hand;
 }

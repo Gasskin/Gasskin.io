@@ -21,6 +21,13 @@ function newGame() {
   receipts = [];
   garden = Array(side * side).fill(null);
   ended = false;
+  if (!available.length) {
+    showField();
+    $('restart').hidden = $('catalog').hidden = true;
+    document.querySelector('.order').hidden = document.querySelector('.panel').hidden = true;
+    $('note').textContent = '菜园休耕中，正在培育新菜苗';
+    return;
+  }
   document.querySelector('ol').hidden = false;
   deal();
 }
@@ -81,6 +88,8 @@ function save() {
 }
 
 function resume() {
+  // 休耕期间不读取旧手牌，也不让空田覆盖原有进度。
+  if (!available.length) return newGame();
   try {
     const data = JSON.parse(localStorage.getItem(saveKey));
     if (!data) return newGame();
@@ -90,7 +99,7 @@ function resume() {
     if (targets.length !== orders.length || !targets.every(Number.isSafeInteger)) return newGame();
     routes = data.routes || [data.route || []]; // 旧版单轮存档沿用原顺序。
     activeRound = day > daysPerOrder && data.activeRound === 1 ? 1 : 0;
-    if (receipts.length !== day - 1 || garden.length !== side ** 2 || hand.length !== 3) return newGame();
+    if (receipts.length !== day - 1 || garden.length !== side ** 2 || !hand.length || hand.length > 3) return newGame();
     // v0.9 的香蕉用 7 / 3 区分首收和已收，更新底价时保留首收状态。
     for (const p of garden) {
       if (p?.type === 'carrot' && p.price === 4) p.price = crops.carrot.price;

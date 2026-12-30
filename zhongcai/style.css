@@ -133,6 +133,9 @@ progress::-moz-progress-bar { background: var(--fill); border-radius: 99px; }
 .goal.met { --leaf: #196129; }
 .goal.met progress { --fill: linear-gradient(#ffed78, #ffb31c 60%, #e48c0b); }
 .game { gap: 2.1%; }
+header:has(.order[hidden]), .game:has(.panel[hidden]) { justify-content: center; }
+body:has(.panel[hidden]) { align-items: center; }
+.game:has(.panel[hidden]) .field { width: min(100%, 84svh, 850px); }
 .field {
   container-type: inline-size;
   flex: none;
