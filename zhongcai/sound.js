@@ -17,9 +17,9 @@
   // 同一条音效带上的起点，单位为秒。短音之间留有静音区。
   const cues = {
     tap: 0, card: .5, plant: 1, move: 1.5, pick: 2, pull: 2.5, coin: 3,
-    echo: 3.5, basket: 4, payout: 5, deal: 6, stamp: 6.5, order: 7
+    echo: 3.5, bonus: 4, payout: 5, deal: 6, stamp: 6.5, order: 7
   };
-  const length = {basket: .9, payout: .9, order: 1.95};
+  const length = {bonus: .9, payout: .9, order: 1.95};
   let context, music, effects, loop, bank;
   let visible = true;
   const audible = () => visible && !document.hidden && (levels.music || levels.effects);

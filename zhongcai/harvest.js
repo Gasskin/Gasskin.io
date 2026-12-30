@@ -195,7 +195,7 @@ export function play(steps, events) {
   }
 
   let start = 0;
-  steps.forEach(({type, income, growth, echoes, extra, round, multiplier, boost}, n) => {
+  steps.forEach(({type, income, growth = [], echoes, extra, round, boost}, n) => {
     const pos = positions[n];
     const next = steps[n + 1]?.round === round ? positions[n + 1] : null;
     const boosted = boost > 1;
@@ -225,8 +225,9 @@ export function play(steps, events) {
       label(pos, start, effect, boosted || extra ? 0xffcc51 : 0xe7caff, 1);
     }
     burst(pos, start + 170, type === 'melon' ? [0xf4523f, 0xb8e74a, 0xffffff, 0x4aaa4c] : paper);
-    label(pos, start + 365, '+' + income, 0xffed77, .3);
-    coins(pos, start + 395, income >= 20 ? 7 : 4);
+    const own = income - growth.reduce((sum, g) => sum + (g.amount || 0), 0);
+    label(pos, start + 365, '+' + own, 0xffed77, .3);
+    coins(pos, start + 395, own >= 20 ? 7 : 4);
     cues.push({time: start + 1040, run: () => events.credit(n)});
 
     if (type === 'pepper' && next) {
@@ -237,25 +238,27 @@ export function play(steps, events) {
       send(pos, next, start + 300, interval - 300, flame, 0xffb415, .57);
     }
     for (const from of targets) {
-      const ghost = sticker(steps[from].type);
+      const ghost = sticker(from.type);
       ghost.alpha = .76;
-      send(positions[from], next, start + 240, interval - 210, ghost, 0xeabaff, .9);
+      send(point(from.cell.querySelector('.veg')), next, start + 240, interval - 210, ghost, 0xeabaff, .9);
     }
-    for (const cell of growth || []) {
+    for (const {cell, days, amount} of growth) {
       const leaf = new Graphics().ellipse(-5, -4, 5, 10).fill(0xb9ee4e).ellipse(6, 0, 8, 5).fill(0x68bd34);
       const target = point(cell.querySelector('.veg'));
       send(pos, target, start + 130, 255, leaf, 0xcdff6c, .45);
-      label(target, start + 370, '催熟', 0xc9ff83, .55);
+      if (amount) {
+        flash(target, start + 305, 0xffe882);
+        label(target, start + 370, `多收${days}次 +${amount}`, 0xffed77, .75);
+        coins(target, start + 395, Math.min(6, 2 + days));
+      } else label(target, start + 370, `催熟${days}天`, 0xc9ff83, .55);
     }
     if (next) start += interval;
     else if (n < steps.length - 1) {
-      // 两轮共享一次演出，间隔一拍。首尾技能和翻倍只作用在当前轮。
-      label(center, start + 525, multiplier > 1 ? '第一轮 ×2' : '第二轮', 0xffe66d, .65);
+      label(center, start + 525, '第二轮', 0xffe66d, .65);
       start += 1050;
     }
   });
   cues.push({time: start + 1150, run: events.payout});
-  if (steps.at(-1).multiplier > 1) label(center, start + 1100, '丰收 ×2', 0xffe66d, .92);
   flash(center, start + 1150, 0xffec8b, true);
   burst(center, start + 1150, paper, true);
   cues.sort((a, b) => a.time - b.time);

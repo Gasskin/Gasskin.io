@@ -1,12 +1,16 @@
 # 疯狂菜园｜种菜、自由安排收菜顺序
 
-蔬果构筑原型 v0.11.2 · 2026-12-30 · [机制手册](机制.md) · [核心设计](核心设计.md) · [《猫神牧场》研究与证据](猫神牧场研究.md) · [《幸运房东》研究与试算](幸运房东研究.md) · [在线菜园](https://gasskin.github.io/Gasskin.io/#zhongcai)
+蔬果构筑原型 v0.12.0 · 2026-12-30 · [机制手册](机制.md) · [核心设计](核心设计.md) · [《猫神牧场》研究与证据](猫神牧场研究.md) · [《幸运房东》研究与试算](幸运房东研究.md) · [在线菜园](https://gasskin.github.io/Gasskin.io/#zhongcai)
+
+**催熟与复售**　图鉴和选苗现有两组共 10 种。第一单就能种胡萝卜、西瓜和榴莲。第二单起可抽到春笋，每次被催至成熟，催熟能力永久增加 1 天。第三单起可抽到向日葵，本轮每实际催熟 1 天就能额外收获 1 次。详见[催熟规则和两种收法](机制.md#催熟)。
+
+**收获结算**　已取消满篮翻倍。每天最多主动收获 10 株，额外收获不占名额，也不重置成熟进度。收获后随即开始下一茬生长，当天还能催熟。已有存档保留已入账的金币和进度，未确认的收获顺序按新规则预览。
 
 **提前交单**　每天结算达标就交单，次日立即开始下一单。四单目标仍为 85、550、1,000、1,500，最晚在第 5、10、15、20 天交单。第 3 天交完第一单，第 4 天就开始第二单，到第 10 天共有 7 天。详见[订单与天数](机制.md#订单与天数)。
 
-**荔枝复售试玩**　第一单可选荔枝、樱桃、大蒜。第二单起可抽到柚子，第三单起可抽到金桔。每手按订单权重在还有候选的品质中抽取三种。扩地和第二轮收菜也随订单解锁。
+**荔枝复售**　第一单可选荔枝、樱桃、大蒜。第二单起可抽到柚子，第三单起可抽到金桔。每手按订单权重在还有候选的品质中抽取三种。扩地和第二轮收菜也随订单解锁。
 
-五种蔬果种下当天都能收。第一天种樱桃，第二天种荔枝，先收荔枝再收樱桃，当天赚 12 金币，第三天荔枝的基础售价涨到 8。选中地块上的「+数字」包含复售收入，再次复售时只读取售价。详见[摆位算例和结算顺序](机制.md#复售)。
+复售组五种蔬果种下当天都能收。第一天种樱桃，第二天种荔枝，先收荔枝再收樱桃，当天赚 12 金币，第三天荔枝的基础售价涨到 8。选中地块上的「+数字」包含复售或额外收获收入，再次复售时只读取售价。详见[摆位算例和结算顺序](机制.md#复售)。
 
 ## v0.10.3 玩法存档
 
@@ -77,7 +81,7 @@
 
 **美术方向**　采用 A 款弯辣椒的笑脸和粗白描边，用哑光卡纸、层叠色纸与轻投影表现厚度。避免明显瓦楞、卷角和重阴影。保留 HTML 和 CSS 的交互地块，背景与底座分开绘制。田里、选苗、图鉴和动画共用原色贴纸。所有蔬果使用同一张[贴纸图集](assets/crops/atlas.webp)，按蔬果 ID 取图。田里的地块、贴图、价签和收菜队列均不表现品质，操作状态独立高亮。
 
-### 美术资源与换图流程
+## 美术资源与换图流程
 
 | 位置 | 内容 | 维护方式 |
 |---|---|---|
@@ -100,6 +104,29 @@ node .art/pack.cjs
 ```
 
 首次安装后只需执行第二行。工具校验缺图、重名、未配置图片和尺寸，再按 ID 排序，计算行列并写入图像版本号。一起提交源图、图集和坐标表。调整图鉴顺序或卡牌数值无需重新打包。
+
+<details>
+<summary>催熟组的三张贴纸 · 内置图像生成工具的提示词</summary>
+
+以荔枝、胡萝卜和南瓜的透明源图为参考，每个品种单独生成。使用以下开头、对应的主体描述和共用结尾，保留透明通道，导出为 512 像素 WebP。
+
+> Use case: illustration-story. This is an art edit of the existing three game stickers, preserving the same exact layered textured paper craft style while replacing the crop. Use the attached lychee, carrot and pumpkin as style references only.
+
+**[durian.webp](.art/crops/durian.webp)**
+
+> Create a single durian sticker (榴莲). A plump oval durian with an unmistakable olive-and-lime green spiny shell made from a few chunky rows of folded triangular paper spikes. The husk is split open in front to show one big golden yellow pod with the smile on it. Small short dark brown stem on top. Distinctive zigzag silhouette and bright yellow face.
+
+**[bamboo.webp](.art/crops/bamboo.webp)**
+
+> Create a single young edible spring bamboo shoot sticker (春笋), a plump tapered upright triangular cone slightly leaning towards the right with broad rounded base and a pointed leafy green tip. Overlapping folded green, tan and ochre triangular bamboo husk layers, a large ivory creamy inner shoot showing in front with the smile. It must be immediately recognizable as a spring bamboo shoot at 60px.
+
+**[sunflower.webp](.art/crops/sunflower.webp)**
+
+> Create a single sunflower sticker (向日葵). One bright open golden sunflower facing forward with around 12 chunky overlapping rounded sunny yellow petals on a warm orange layer, one warm caramel brown circular face in the center light enough for dark eyes, a few small dark seed dots near the rim, and two little fresh green paper leaves just below the flower head on a very short stub. Focus on the large smiling bloom.
+
+> Square single isolated die-cut sticker on a fully transparent background, smoothly outlined with a substantial opaque white border following the silhouette, all parts connected. As in the references, two simple circular dark chocolate eyes, little dark U smile and rosy pink circular cheeks cut from paper. Bold, clean, few shapes, layered textured craft paper, gentle depth between layers, saturated fresh colors, soft light from upper left. Center the subject so it fills about 90% of the square. Leave a clear transparent margin on every side, including outside the entire white sticker edge. No text, no numbers, no icons, no arms or legs, no scenery, no ground, no surrounding drop shadow, no card or frame. Output only one sticker.
+
+</details>
 
 <details>
 <summary>五种新蔬果 · 内置图像生成工具的提示词</summary>
