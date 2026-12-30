@@ -13,7 +13,7 @@ const orders = [
 
 const keywords = {
   收获: '按点选顺序结算，每株每天限一次。上一次和下一次只看本轮。永久涨价从下一天起生效。',
-  本轮: `每轮从第 1 次收获重新计数。第 ${daysPerOrder + 1} 天起每天最多两轮，合计最多收获 ${dailyLimit} 株。`,
+  本轮: `每轮从第 1 次收获重新计数。第 2 单起每天最多两轮，合计最多收获 ${dailyLimit} 株。`,
   成熟: '生长天数减到 0 就能收获。这批蔬果收获后，次日再次成熟。',
   催熟: '缩短生长时间，提前成熟的蔬果当天就能收获。今天已收获过的蔬果不能催熟。',
   相邻: '两块地共用一条边就算相邻。只在角上接触不算。',
@@ -116,10 +116,10 @@ function morning(field) {
 
 // 先按收获顺序重放催熟，再按当天的留田情况计价。
 // 只有点「下一天」才传入随机函数。预览只算保底，不掷骰。
-function harvest(field, routes, day, roll) {
+function harvest(field, routes, orderIndex, roll) {
   const next = field.map(p => p && {...p});
   const picked = new Set(), growth = [];
-  const rounds = Array.from({length: day > daysPerOrder ? 2 : 1}, (_, k) => {
+  const rounds = Array.from({length: orderIndex > 0 ? 2 : 1}, (_, k) => {
     const route = [];
     for (const i of routes[k] || []) {
       if (picked.size === dailyLimit) break;

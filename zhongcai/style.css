@@ -817,7 +817,7 @@ dialog:has(.catalog) .primary { padding: .4em 1em; }
   #note { font-size: 12px; margin-top: 15px; }
   #summary .line { display: inline-flex; margin-right: 8px; padding: 0; gap: 3px; font-size: 12px; }
   ol[hidden] ~ #summary { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
-  ol[hidden] ~ #summary .line { margin: 0; }
+  ol[hidden] ~ #summary .line { margin: 0; flex-direction: column; align-items: start; }
   ol[hidden] ~ #summary .total { grid-column: 1 / -1; }
   .planted { padding: 5px; font-size: 12px; }
   .planted .veg { display: inline-block; vertical-align: middle; width: 22px; height: 22px; margin: 0 4px 0 0; }
