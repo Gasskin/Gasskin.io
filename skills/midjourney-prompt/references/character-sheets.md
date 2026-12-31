@@ -4,7 +4,7 @@
 
 - **按母版、继续这个系列、三渲二格斗游戏人设**。以本页完整英文案例为底稿。蓝白女剑士是原始参照，下方的白蛾刺客是用户实际比较后认可的局部替换版。它保留了开场和技法，同时适合 4096 字符内交付。用户贴出新的满意原文时以新原文优先。
 - **只要人物设计**。仅写人物、服装和指定装备。若要求去掉原图的摄影风格，沿用人物要素即可。只要画风时提取可迁移的技法，去掉人名、身份、年龄、专属配色、武器和构图。要求“画面设定”时可保留布局与渲染。要求原文摘录时不要悄悄改写。
-- **复刻霜蓝剑士参考图的手绘效果**。用文末手绘段替换开场的 CG 风格和结尾渲染段，保留指定人设。用户给新图时以新图可见特征为准。
+- **手绘厚涂感三渲二**。复刻霜蓝剑士参考图的手绘效果时，按文末同名记录替换画法，保留指定人设。用户给新图时以新图可见特征为准。
 - **普通立绘、单张头像、风景、商品或其他画风**。按要求组织，不自动带入格斗游戏风、白底、多视图或下例的角色细节。
 
 ## 局部替换方法
@@ -54,13 +54,48 @@ Broad solid base colors, one dominant hard-edged shadow layer and selective deep
 Powerful angular fabric folds, visible garment thickness, broad clean textile color planes, controlled leather highlights, sharply faceted metallic surfaces with narrow bright edges. Predominantly ivory white with cherry blossom pink, charcoal black and rose gold accents, cool blue-violet shadows, selective reflected light, exceptional material separation, high-end Japanese fighting game character production artwork, consistent facial identity and costume design across all views --ar 16:9
 ```
 
-## 画风迁移 · 半写实手绘版
+## 手绘厚涂感三渲二
+
+**半写实日系游戏原画 · 硬边厚涂与赛璐璐结合**。用扎实的三维结构和大块明暗撑起体积，靠局部叠色、断笔与边缘虚实保留手绘感，减弱光滑的建模感。写给 Midjourney 时将风格名展开为下方英文技法。角色、服饰、配色和版式可自由替换。
+
+调用示例：「用手绘厚涂感三渲二重做白发红瞳小巫女，保留红白配色、神乐铃法杖和四视图，只换画法。」
+
+### 画法检查
+
+- **面部**。保留成片的硬边分光，交界线随鼻翼、唇峰与下巴转折。眼睑、鼻底和嘴唇局部叠色，压低眼白亮度，下唇点少量碎亮色。
+- **头发与线条**。用厚发束建立体积，亮面拆成断续的笔刷色块。发尾和外轮廓加入少量细线与飞发。结构交界加重，局部线稿被叠色盖住，保留短排线。
+- **衣褶与投影**。肩部留大面，肘弯和袖口集中挤压褶，腰带处画受力折痕，下摆用长切面。把三角、楔形的次级灰面切进大片主阴影，叠少量笔触，最深色留在布层接触处。用亮边和内侧暗缝交代翻折厚度。
+- **材质**。布料用宽整的明暗面，皮革用有方向的反光，金属在少数棱角上紧邻深灰点亮。让锐边、软边、断边和融入暗部的边缘同时存在，避免全身同样光滑或同样粗糙。
+
+### 参考图特征
 
 看图时先缩小看轮廓、明暗与画面面积，再放大看眼唇、发际线、袖口和扣件。分别记录画面能看到的特征和你推测的绘制方法。原图的个人服饰、肤色和道具不必传给新角色。
 
 霜蓝剑士图的要点是脸上顺着鼻、唇、下巴转折的分光，暗部偏玫瑰棕，黑发上的冷色反射呈断笔，白袖呈暖白与灰橄榄色楔形，金属只点亮少数棱角。复刻构图时用浅冷灰蓝渐白背景，双脚带向右投影，右侧大肖像约占四成宽，肩略侧、脸朝观者、额发遮一眼。用户要求严格正脸时，以双眼可见、头部摆正取代该姿态。
 
-下段只迁移手绘效果。原图配色可单独添加，避免同时排除手绘纹理。
+### 完整风格原文 · V3
+
+制作设定图时，首句保留作品类型和角色身份，接下方第一段，再写视图和人设，最后以余下六段替换原母版渲染段。保留目标配色与视图一致性要求。不要叠加两套完整技法或排除绘画纹理。合并后检查 4096 字符上限。
+
+```text
+Guilty Gear Strive inspired anime fighting game aesthetics, Arc System Works visual influence, sophisticated semi-realistic hand-painted anime character art, substantial three-dimensional sculptural forms combined with painterly cel shading and the expressive precision of hand-drawn Japanese animation.
+
+Strong dimensional anatomy, clearly constructed volumes, crisp angular transitions and powerful silhouette design. Refined variable-weight ink outlines, fine tapered structural lines, subtle overlapping sketch strokes, sparse directional hatching and partially painted-over contours.
+
+Broad solid base colors, dominant hard-edged shadow masses enriched with secondary hand-painted planes, angular wedges, irregular polygonal shapes and selective deep shadow accents. Controlled transitions between sharp, soft and broken edges, visible brush-shaped color variations.
+
+Refined semi-realistic anime facial features, precise shadows beneath the bangs, eyelids, nose and jawline, delicate painterly modeling around the eyes and lips, warm rose-brown skin shadows and restrained glossy highlights.
+
+Sculptural hair masses with thick directional locks, irregular segmented brush-shaped highlights, layered reflected colors, delicate individual strands and natural flyaway hairs.
+
+Powerful angular fabric folds, sharp triangular creases, carefully designed tension wrinkles, broad faceted textile planes, visible garment thickness and layered overlapping edges. Hand-painted cloth shadows with intermediate value patches and subtle sketch-like hatching. Controlled leather reflections, sharply faceted metallic surfaces with concentrated bright edges.
+
+Restrained color saturation, rich chromatic shadows, sophisticated warm and cool relationships, selective rim lighting, balanced detail density and exceptional material separation. Premium Japanese anime game character concept artwork with convincing dimensional depth and expressive hand-painted craftsmanship.
+```
+
+### 精简版
+
+人设较长时用下段代替完整风格。原图的配色与光向可按当前角色调整。
 
 ```text
 Semi-realistic anime RPG character concept art, expressive tapered ink contours, subtly overlapping sketch strokes and sparse directional hatching. Painterly cel shading with broad connected shadows and angular brush-cut planes. Directional light from the upper left, a crisp facial shadow boundary following the nose, lips and chin, warm rose-brown skin shadows and subtle lower-lip highlights. Sweeping ribbon-like hair masses, broken patches of cool reflected light and a few fine flyaways. Wedge-shaped fabric folds, broad quiet textile planes, faceted metal with tiny bright glints. Restrained local colors, selective cool rim light and concentrated detail around the face and fittings.
