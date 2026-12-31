@@ -20,11 +20,11 @@
 
 ### 视图变体
 
-- 本系列完整武装版默认 `正面全身｜背面全身｜武器｜严格正面大头照`。横向白底，默认末尾 `--ar 16:9`。
+- 本系列完整武装版默认 `正面全身｜背面全身｜武器｜严格正面大头照`。横向白底，常用结尾为 `--ar 16:9 --no text, watermark`。每条成稿保留一组 `--no`，按当前人设调整排除项。
 - 本项目说“三视图”且延续此前习惯时，使用 `正面全身｜背面全身｜严格正面大头照`。整段删除武器栏，修正总数、序号和道具残留。若用户指定正侧背，以其指定顺序为准。例句如下。
 
 ```text
-Three views of the same character arranged left to right on seamless white. A full-length front view and a straight rear view at the same scale, feet aligned and entirely visible. On the right, a large strictly frontal head-and-shoulders portrait at eye level, head upright, both eyes equally visible, direct gaze, nose and chin centered, full crown and shoulders in frame.
+Three views of the same character arranged left to right on seamless white. A full-length front view and a straight rear view at the same scale, feet aligned and entirely visible. On the right, a large strictly frontal head-and-shoulders portrait at eye level, head upright, both eyes equally visible, direct gaze, nose and chin centered, full crown and shoulders in frame. --ar 16:9 --no text, watermark
 ```
 
 - 只要大头照时，首句改为单幅肖像，删掉所有其他视图、全身裁切和画外服饰。保留五官、头发、领肩与适用的光影。耳朵、帽子等需要完整露出时写清最高点。若用户强调“最右边那张要正面”则只改第四栏，不丢整张设定图。
@@ -32,7 +32,7 @@ Three views of the same character arranged left to right on seamless white. A fu
 
 ## 可直接复用的完整示例 · 白蛾刺客
 
-按 LF 换行计 4044 字符，含末尾参数，不含代码围栏与末尾空行。替换后重新计数。母版默认不加标题和长串排除词。
+按 LF 换行计 4065 字符，含末尾参数，不含代码围栏与末尾空行。替换后重新计数。三视图和画风片段嵌入母版时，统一把参数移至全文末尾并合并排除项。
 
 ```text
 A professional anime fighting game character design sheet featuring an original young female assassin, Guilty Gear Strive inspired 3D cel-shaded anime game CG, Arc System Works visual aesthetics, substantial three-dimensional sculptural forms with the precision and expressive beauty of meticulously hand-drawn Japanese animation.
@@ -51,7 +51,7 @@ Sophisticated hand-authored anime cel shading, strong dimensional anatomy, clear
 
 Broad solid base colors, one dominant hard-edged shadow layer and selective deep shadow accents. Carefully designed geometric shadow shapes, angular wedges and irregular polygonal shadow planes. Precise facial shadows beneath the bangs, upper eyelids, nose, jawline and neck. Sculptural hair masses with broad segmented highlights and sharply defined shadow shapes.
 
-Powerful angular fabric folds, visible garment thickness, broad clean textile color planes, controlled leather highlights, sharply faceted metallic surfaces with narrow bright edges. Predominantly ivory white with cherry blossom pink, charcoal black and rose gold accents, cool blue-violet shadows, selective reflected light, exceptional material separation, high-end Japanese fighting game character production artwork, consistent facial identity and costume design across all views --ar 16:9
+Powerful angular fabric folds, visible garment thickness, broad clean textile color planes, controlled leather highlights, sharply faceted metallic surfaces with narrow bright edges. Predominantly ivory white with cherry blossom pink, charcoal black and rose gold accents, cool blue-violet shadows, selective reflected light, exceptional material separation, high-end Japanese fighting game character production artwork, consistent facial identity and costume design across all views --ar 16:9 --no text, watermark
 ```
 
 ## 手绘厚涂感三渲二

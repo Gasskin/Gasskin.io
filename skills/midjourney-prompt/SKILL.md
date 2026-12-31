@@ -37,22 +37,22 @@ description: 为 Midjourney（MJ）静态图创作、改写和诊断提示词。
 
 - **借布局、内容或配色**。在 Attachments 选 [Use for inspiration](https://docs.midjourney.com/hc/en-us/articles/32040250122381-Inspiration-Images)。单张灵感图要配文字，写完整目标画面。构图重要时建议将参考图裁成目标比例。
 - **借画风**。在 Styles → Uploads 添加[风格参考图](https://docs.midjourney.com/hc/en-us/articles/32180011136653-Style-Reference)。正文写新主体和场景，少加与参考图冲突的风格词。它主要传递媒介、色彩、纹理和光感，不能靠它固定角色。
-- **保留人物、物品或直接改原图**。V8.X 和 V9 用 Attachments → [Edit with prompt](https://docs.midjourney.com/hc/en-us/articles/48495453462797-Edit-Model)，最多四张，默认沿用首张编辑图比例。局部改图直接写改动和关键保留项，如 `Replace the umbrella with a folded paper fan. Keep the pose and framing intact.` 用参考人物做新场景时交代该人物在新场景里的位置和动作。V7 借用主体选 [Use subject](https://docs.midjourney.com/hc/en-us/articles/36285124473997-Omni-Reference)，用一张图配文字。
+- **保留人物、物品或直接改原图**。V8.X 和 V9 用 Attachments → [Edit with prompt](https://docs.midjourney.com/hc/en-us/articles/48495453462797-Edit-Model)，最多四张，默认沿用首张编辑图比例。局部改图直接写改动和关键保留项，如 `Replace the umbrella with a folded paper fan. Keep the pose and framing intact. --no umbrella` 用参考人物做新场景时交代该人物在新场景里的位置和动作。V7 借用主体选 [Use subject](https://docs.midjourney.com/hc/en-us/articles/36285124473997-Omni-Reference)，用一张图配文字。
 
 ## 交付前检查
 
-本项目的可复制提示词只用下列三种参数，可全部省略。只在需要时加，避免例行添加长串排除项。清理旧稿中的其他参数及其值，把能表达的视觉意图改为自然语言。需要额外功能时在块外说明网页设置。V7、V8.X、V9 不沿用旧式 `::` 多重提示词权重，改写为主体大小、前后层次或视觉重心。
+每条可直接使用的 Midjourney 提示词都必须以一组非空的 `--no` 负面词结尾，包括简版、底图、改稿和多方案中的每一条。`--ar` 和 `--raw` 按需放在 `--no` 前。清理旧稿中的其他参数及其值，把能表达的视觉意图改为自然语言。需要额外功能时在块外说明网页设置。V7、V8.X、V9 不沿用旧式 `::` 多重提示词权重，改写为主体大小、前后层次或视觉重心。
 
 - [`--ar`](https://docs.midjourney.com/hc/en-us/articles/31894244298125-Aspect-Ratio) 后写正整数宽高比。将 1080×1920 约成 `--ar 9:16`，不承诺像素尺寸。正文不写比例。只想改变人物在画面里的大小时调景别。
 - [`--raw`](https://docs.midjourney.com/hc/en-us/articles/32634113811853-Raw) 不带值。写实或需减弱默认风格干预时考虑使用。柔美人设、开放探索可省略。它不保证提升清晰度。
-- [`--no`](https://docs.midjourney.com/hc/en-us/articles/32173351982093-No) 集中列出确需排除的独立元素，用英文逗号分隔。正文用正面描述，不写 `no ...`、`without ...`、`don't ...` 等排除指令。审核会逐词读取排除项，“不要现代服装”应写成目标年代的具体衣着。排除项不能和主体、道具或指定文字冲突。
+- [`--no`](https://docs.midjourney.com/hc/en-us/articles/32173351982093-No) 优先列出用户明确排除的元素，用英文逗号分隔。未指定时选少量与目标相容的词，如普通无字人设图可用 `--no text, watermark`。正文只写正面描述。合并重复的 `--no`，逐词检查，避免误伤主体、道具、指定文字或待测画风。压缩篇幅时保留 `--no` 和必要排除项。
 - 全部参数放在正文后，每项最多一次，双半角连字符前留空格。可按 `--ar 3:2 --raw --no cars, billboards` 排列。参数后不续写正文或句号。最后核对用户要求是否有遗漏，特别是数字、左右、归属和原文。
 
 ### 长度与压缩
 
 - 每条最终提示词上限 **4096 字符**。指定更短预算时服从更短者。按[官方说明](https://docs.midjourney.com/hc/en-us/articles/32023408776205-Prompt-Basics)，V8.X 文字提示超过 1024 字符会被缩写，V9 阈值为 4096。明确使用 V8.X 就按 1024 控制。不要为凑长度扩写。
 - 长提示词交付前用实际文本计数，包括标点、空格、换行、用户要求的英文标题和参数，不含 Markdown 围栏及块外说明。例：把单条正文作为 Python 字符串 `s`，检查 `len(s)` 和 Windows 换行下的 `len(s.replace("\r\n", "\n").replace("\n", "\r\n"))`，以较大值留余量。没计数时别报精确值。
-- 超长先删无关修饰、默认排除列表、重复标题和次要饰物，再合并重复句。保留可见差异、视图数量与边界、正脸约束、身体与发束结构、剪影、材质反光和关键上色句。核对角色名称、左右、数量、配色、道具与尾参后重计。标题如 `[Visual Style]` 仅在要求时加。
+- 超长先删无关修饰、冗余排除项、重复标题和次要饰物，再合并重复句。保留可见差异、视图数量与边界、正脸约束、身体与发束结构、剪影、材质反光和关键上色句。核对角色名称、左右、数量、配色、道具与尾参后重计。标题如 `[Visual Style]` 仅在要求时加。
 
 ## 示例
 

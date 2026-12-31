@@ -16,7 +16,7 @@
 
 - **只想借风格**。先用一张最接近的图配简短主体描述。冲突画风先删，风格不够再加一两个同向特征。编辑图换风格时，用具体媒介或笔触点明目标。已有结果也可查 [Change Style](https://docs.midjourney.com/hc/en-us/articles/33329329805581-Modifying-Your-Creations)。
 - **换人但保留四栏排版**。干净的同构图模板做灵感图，成稿做风格参考，新人设写进正文。若沿用旧角色面孔或服装，先移除多余编辑图，再尝试降低灵感图影响。旧角色画面越复杂，越难单独借布局。
-- **同人换景**。定稿做编辑图，第二张画风图进 Styles。多张编辑图时明确每张的角色、道具和位置。例句 `The woman from the first image holds the folded fan from the second image in her left hand. Preserve her hairstyle, expression and coat.`
+- **同人换景**。定稿做编辑图，第二张画风图进 Styles。多张编辑图时明确每张的角色、道具和位置。例句 `The woman from the first image holds the folded fan from the second image in her left hand. Preserve her hairstyle, expression and coat. --no watermark`
 - **项目统一**。挑线条、阴影和材质相近，发色、体型、服饰和主体多样的图入板。保留已满意作业中的历史 code 以便复用旧版，板 ID 会随内容更新。需要固定角色时另加编辑图。风格参考、灵感图、情绪板和编辑图可按需组合，先用最少的组合，再逐一增加，避免同时调多个滑块。
 - **个人审美**。[Personalization Profiles](https://docs.midjourney.com/hc/en-us/articles/32433330574221-Personalization) 来自偏好选择，Moodboard 由一组主动挑选的图片构成。对照时记录所用配置和板版本。只建议设置时不修改账户默认值。
 
@@ -29,7 +29,7 @@
 
 ## 怎样判断改动是否有效
 
-同角色对照时沿用模型、比例、Raw、个性化、风格板版本、附件和相应强度，每轮只变一项。比如先只变更段落顺序，再只加回旧排除列表。比较多组结果的分栏、正脸、同一人物辨识度、轮廓、颜色和材质。没有实际结果时只说预期差异。
+同角色对照时沿用模型、比例、Raw、个性化、风格板版本、附件和相应强度，每轮只变一项。测试画风时固定同一组 `--no` 排除项，避免排除待测风格。单独测试负面词时只增减目标词，保留其余排除项。比较多组结果的分栏、正脸、同一人物辨识度、轮廓、颜色和材质。没有实际结果时只说预期差异。
 
 - **大头照变成侧脸**。检查是否混入侧转、遮眼或三分之四侧面的词。明确正面、眼平、双眼可见，并让姿势词仅修饰对应栏。
 - **完整人物被裁脚**。分开全身与肖像的作用范围，补出鞋底下的留白，减少无关特写。
