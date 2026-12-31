@@ -1,0 +1,67 @@
+# 游戏角色设定图与母版
+
+## 选用哪种画面
+
+- **按母版、继续这个系列、三渲二格斗游戏人设**。以本页完整英文案例为底稿。蓝白女剑士是原始参照，下方的白蛾刺客是用户实际比较后认可的局部替换版。它保留了开场和技法，同时适合 4096 字符内交付。用户贴出新的满意原文时以新原文优先。
+- **只要人物设计**。仅写人物、服装和指定装备。若要求去掉原图的摄影风格，沿用人物要素即可。只要画风时提取可迁移的技法，去掉人名、身份、年龄、专属配色、武器和构图。要求“画面设定”时可保留布局与渲染。要求原文摘录时不要悄悄改写。
+- **复刻霜蓝剑士参考图的手绘效果**。用文末手绘段替换开场的 CG 风格和结尾渲染段，保留指定人设。用户给新图时以新图可见特征为准。
+- **普通立绘、单张头像、风景、商品或其他画风**。按要求组织，不自动带入格斗游戏风、白底、多视图或下例的角色细节。
+
+## 局部替换方法
+
+复制下方英文，依次替换，保留仍然适用的句子和段落顺序。画面类型与风格在开头，视图布局紧跟其后，人物与装备居中，具体渲染方法收尾。用户反馈这一整套组合更好，不能据此推断首句有固定权重、标题会降低质量或某个排除词必然有害。
+
+1. **先确定交付物**。首句替换身份。第二段同步替换每个视图真正能看到的东西。正背等高，脚底对齐，双脚入画。写清武器数量、朝向、开合、是否出鞘与左右关系。动作不能遮挡要展示的部位。
+2. **给角色可辨认的脸**。把气质落实到眼裂形状、眉峰、下颌、鼻梁、唇形、目光和肩颈姿态。年龄、体型与神态要匹配。正面肖像要求双眼可见时，将额发与配饰移到眼睛外侧。
+3. **区分发型、体积与上色**。先写发长、分缝和发饰位置，再写发束厚度、走向与收尖，最后保留分段高光和阴影形状。三个层次分别控制不同细节。
+4. **设计剪影**。先定大轮廓与剪裁，再选一项标志图案，重复在发饰、衣装或武器上。白蛾的翅脉同时出现在披风和双刃。改成翠绿铁扇时可让鹤翼横跨扇面，并在和服袖缘复现。不要默认所有角色都有长刀、长外套或盔甲。
+5. **保留适用的绘制方法**。末三段规定线条粗细、遮挡、色阶、发束、衣料厚度与反光。按材质替换，例如丝绸用宽亮面，金属用窄亮棱。只替换色名、具体对象和与新设计冲突的分句。结尾主色与衣服、头发、武器逐一对应。
+6. **清掉旧设定残留**。从首句、背面、武器栏、人设到末段配色通读。改年龄、性别、种族、发长或武器时，代词、轮廓、附属物及配色一起检查。不能留下编辑占位符。复用时把最终英文单独交付。
+
+### 视图变体
+
+- 本系列完整武装版默认 `正面全身｜背面全身｜武器｜严格正面大头照`。横向白底，默认末尾 `--ar 16:9`。
+- 本项目说“三视图”且延续此前习惯时，使用 `正面全身｜背面全身｜严格正面大头照`。整段删除武器栏，修正总数、序号和道具残留。若用户指定正侧背，以其指定顺序为准。例句如下。
+
+```text
+Three views of the same character arranged left to right on seamless white. A full-length front view and a straight rear view at the same scale, feet aligned and entirely visible. On the right, a large strictly frontal head-and-shoulders portrait at eye level, head upright, both eyes equally visible, direct gaze, nose and chin centered, full crown and shoulders in frame.
+```
+
+- 只要大头照时，首句改为单幅肖像，删掉所有其他视图、全身裁切和画外服饰。保留五官、头发、领肩与适用的光影。耳朵、帽子等需要完整露出时写清最高点。若用户强调“最右边那张要正面”则只改第四栏，不丢整张设定图。
+- 多栏持续错位时，用干净的同构图参考。若人物已经定稿，可另用编辑图分别生成背面和正面头像，再排版。不要保证一次成图绝对同脸或精确分栏。
+
+## 可直接复用的完整示例 · 白蛾刺客
+
+按 LF 换行计 4044 字符，含末尾参数，不含代码围栏与末尾空行。替换后重新计数。母版默认不加标题和长串排除词。
+
+```text
+A professional anime fighting game character design sheet featuring an original young female assassin, Guilty Gear Strive inspired 3D cel-shaded anime game CG, Arc System Works visual aesthetics, substantial three-dimensional sculptural forms with the precision and expressive beauty of meticulously hand-drawn Japanese animation.
+
+Four distinct views arranged horizontally from left to right on a seamless pure white background. First section, a full-body straight-on front view, standing in a poised neutral stance, arms relaxed at her sides, entire figure visible from head to boots. Second section, a full-body straight-on rear view of the same character at matching scale, clearly displaying her side braid, wing-shaped cape and twin dagger sheaths. Third section, an isolated weapon display showing two crescent daggers side by side, tips up, blades curving outward in mirror symmetry to form the silhouette of a white moth. Fourth section, a large strictly frontal head and shoulders portrait, perfectly centered symmetrical facial composition, both eyes equally visible, direct eye contact, head held upright, nose and chin aligned with the central vertical axis, eye-level camera, entire head visible from the crown to the shoulders.
+
+A 19-year-old East Asian female assassin with a deceptively gentle expression and a watchful gaze. Petite athletic build, narrow waist, graceful limbs and relaxed shoulders. A delicate heart-shaped face, softly tapered jawline, almond-shaped rose eyes, slightly lowered upper eyelids, fine arched brows, a small straight nose, soft pink lips curved into a faint smile and a tiny beauty mark beneath her right eye.
+
+A chin-length cherry blossom pink bob with deeper rose tips, long curved side locks, wispy parted bangs and a single thin braid falling to her left collarbone. A white moth hairpin with rose gold filigree above her left temple. Thick sculpted hair sections with clean directional flow, sharp tapered ends and restrained segmented pink highlights.
+
+An ivory-white assassin uniform combining traditional Japanese shinobi attire with elegant military tailoring. A fitted crossover jacket with a high folded collar, pale pink lining, detached sleeves tapering into black leather wrist wraps, a wide white obi fastened with a rose gold moth clasp. A short shoulder cape splitting into two translucent wing-shaped panels with fine silver veins. Layered white skirt panels over charcoal combat shorts, slim dagger sheaths strapped to her outer thighs and white split-toe boots with dark soles. A light, tapered silhouette, controlled asymmetry, sharp tailoring and restrained ornamental details.
+
+Twin crescent daggers with polished silver blades, narrow blush-pink cutting edges, sculpted rose gold wing guards, white lacquered grips and small rose quartz pommels. Fine engraved veins echo the pattern of her cape.
+
+Sophisticated hand-authored anime cel shading, strong dimensional anatomy, clearly constructed volumes, crisp angular transitions, powerful silhouette design. Refined variable-weight outlines, precise thin internal structural lines, heavier accents at overlapping forms, delicate contours along illuminated edges.
+
+Broad solid base colors, one dominant hard-edged shadow layer and selective deep shadow accents. Carefully designed geometric shadow shapes, angular wedges and irregular polygonal shadow planes. Precise facial shadows beneath the bangs, upper eyelids, nose, jawline and neck. Sculptural hair masses with broad segmented highlights and sharply defined shadow shapes.
+
+Powerful angular fabric folds, visible garment thickness, broad clean textile color planes, controlled leather highlights, sharply faceted metallic surfaces with narrow bright edges. Predominantly ivory white with cherry blossom pink, charcoal black and rose gold accents, cool blue-violet shadows, selective reflected light, exceptional material separation, high-end Japanese fighting game character production artwork, consistent facial identity and costume design across all views --ar 16:9
+```
+
+## 画风迁移 · 半写实手绘版
+
+看图时先缩小看轮廓、明暗与画面面积，再放大看眼唇、发际线、袖口和扣件。分别记录画面能看到的特征和你推测的绘制方法。原图的个人服饰、肤色和道具不必传给新角色。
+
+霜蓝剑士图的要点是脸上顺着鼻、唇、下巴转折的分光，暗部偏玫瑰棕，黑发上的冷色反射呈断笔，白袖呈暖白与灰橄榄色楔形，金属只点亮少数棱角。复刻构图时用浅冷灰蓝渐白背景，双脚带向右投影，右侧大肖像约占四成宽，肩略侧、脸朝观者、额发遮一眼。用户要求严格正脸时，以双眼可见、头部摆正取代该姿态。
+
+下段只迁移手绘效果。原图配色可单独添加，避免同时排除手绘纹理。
+
+```text
+Semi-realistic anime RPG character concept art, expressive tapered ink contours, subtly overlapping sketch strokes and sparse directional hatching. Painterly cel shading with broad connected shadows and angular brush-cut planes. Directional light from the upper left, a crisp facial shadow boundary following the nose, lips and chin, warm rose-brown skin shadows and subtle lower-lip highlights. Sweeping ribbon-like hair masses, broken patches of cool reflected light and a few fine flyaways. Wedge-shaped fabric folds, broad quiet textile planes, faceted metal with tiny bright glints. Restrained local colors, selective cool rim light and concentrated detail around the face and fittings.
+```

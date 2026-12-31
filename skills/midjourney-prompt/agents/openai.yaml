@@ -1,0 +1,3 @@
+interface:
+  display_name: "Midjourney 提示词与角色设定"
+  short_description: "撰写和优化 MJ 提示词，复用三渲二角色母版，分析参考图与构图"
