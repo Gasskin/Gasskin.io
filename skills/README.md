@@ -6,5 +6,5 @@
 
 ## 已收录
 
-- [midjourney-prompt](midjourney-prompt/SKILL.md) — 编写、改写与诊断 Midjourney 提示词，复用游戏角色母版，分析画风并搭配参考图。
+- [midjourney-prompt](midjourney-prompt/SKILL.md) — 编写、改写与诊断 Midjourney 提示词，整理角色设定、构图、装备和参考图用法。
 - [poe2db-equipment](poe2db-equipment/SKILL.md) — 查询 POE2 编年史，分析装备词缀与制作路线，查看腾讯国服市集挂价。
