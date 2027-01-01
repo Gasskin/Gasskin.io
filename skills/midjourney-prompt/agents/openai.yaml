@@ -1,3 +1,3 @@
 interface:
   display_name: "Midjourney 提示词与人物场景设定"
-  short_description: "编写和优化中文 MJ 提示词，统一角色、场景与人物入景时的三维画风"
+  short_description: "编写和优化中文 MJ 提示词，处理人物设定、多视图布局、场景构图和人物入景"
