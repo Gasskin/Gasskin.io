@@ -10,5 +10,5 @@
 
 ## 已收录
 
-- [midjourney-prompt](midjourney-prompt/SKILL.md) — 把画面构思整理成单行 MJ 提示词，编写角色定妆卡，排查构图、光影与排除词冲突。
+- [midjourney-prompt](midjourney-prompt/SKILL.md) — 编写 MJ 单行提示词和角色定妆卡，排查出图偏差，按参考图对现有 PNG、JPEG 离线校色。
 - [poe2db-equipment](poe2db-equipment/SKILL.md) — 查询 POE2 编年史，分析装备词缀与制作路线，查看腾讯国服市集挂价。

@@ -1,3 +1,3 @@
 interface:
-  display_name: "MJ 单行提示词与角色定妆卡"
-  short_description: "将画面构思写成单行 MJ 提示词，检查角色卡分栏、人物特征和排除词"
+  display_name: "MJ 提示词与参考图校色"
+  short_description: "编写 MJ 单行提示词与角色定妆卡，按参考图批量校色并导出对照图或 LUT"
