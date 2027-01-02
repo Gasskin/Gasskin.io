@@ -178,7 +178,14 @@
       if (event.key === 'Escape' && mobile.matches && sidebar.classList.contains('open')) setSidebar(false);
     });
 
-    fetch('pages.json')
+    function withVersion(path, version) {
+      if (!version) return path;
+      const [base, hash = ''] = path.split('#', 2);
+      const sep = base.includes('?') ? '&' : '?';
+      return `${base}${sep}v=${encodeURIComponent(version)}${hash ? '#' + hash : ''}`;
+    }
+
+    fetch('pages.json', { cache: 'no-cache' })
       .then(r => r.json())
       .then(pages => {
         pages.forEach(p => {
@@ -212,8 +219,10 @@
       // Show correct frame
       main.querySelectorAll('.page-frame').forEach(f => f.classList.toggle('active', f.id === `frame-${page.id}`));
       const frame = document.getElementById(`frame-${page.id}`);
-      if (!frame.src || !frame.src.includes(page.path)) {
-        frame.src = page.path;
+      const targetSrc = withVersion(page.path, page.v);
+      if (frame.dataset.loadedSrc !== targetSrc) {
+        frame.dataset.loadedSrc = targetSrc;
+        frame.src = targetSrc;
       }
       location.hash = page.id;
       // Close mobile sidebar
