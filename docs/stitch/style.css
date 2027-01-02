@@ -423,6 +423,203 @@ input[type="text"]:focus {
   color: var(--muted);
 }
 
+/* ── Brush Panel ── */
+.tool-segmented {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.tool-btn {
+  border: none;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.tool-btn:hover {
+  color: var(--text);
+  background: var(--accent-glow);
+}
+
+.tool-btn.active {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.brush-preview-box {
+  margin-top: 12px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  background-color: #161b24;
+  background-image:
+    linear-gradient(45deg, #202736 25%, transparent 25%),
+    linear-gradient(-45deg, #202736 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #202736 75%),
+    linear-gradient(-45deg, transparent 75%, #202736 75%);
+  background-size: 12px 12px;
+  background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+}
+
+#brushPreviewCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.brush-color-row {
+  margin-top: 14px;
+  transition: opacity 0.15s ease;
+}
+
+.brush-color-row.muted {
+  opacity: 0.45;
+}
+
+.brush-color-row .color-control input[type="text"] {
+  width: 78px;
+}
+
+.btn-icon {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--muted);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.btn-icon:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--accent-glow);
+  color: var(--text);
+}
+
+.btn-icon.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.btn-icon:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.brush-sliders {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.slider-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.slider-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.slider-value {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.slider-number-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.slider-number-wrap input[type="number"] {
+  width: 60px;
+  padding: 3px 6px;
+  font-size: 12px;
+  text-align: right;
+  appearance: textfield;
+}
+
+.slider-unit {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+input[type="range"] {
+  width: 100%;
+  height: 6px;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--panel);
+  box-shadow: 0 0 0 1px var(--accent);
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+
+input[type="range"]::-webkit-slider-thumb:hover {
+  background: var(--accent-hover);
+  transform: scale(1.1);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--panel);
+  box-shadow: 0 0 0 1px var(--accent);
+  cursor: pointer;
+}
+
+.brush-actions {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.brush-actions .btn:last-child {
+  margin-left: auto;
+}
+
 /* ── Buttons ── */
 .btn {
   border: 1px solid transparent;
@@ -605,6 +802,101 @@ input[type="text"]:focus {
 
 .viewport.panning {
   cursor: grabbing;
+  touch-action: none;
+  user-select: none;
+}
+
+.viewport.brush-active {
+  touch-action: none;
+  user-select: none;
+  cursor: none;
+}
+
+.viewport.eyedropper-active {
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+}
+
+.viewport.brush-active.space-panning,
+.viewport.eyedropper-active.space-panning {
+  cursor: grab;
+}
+
+.viewport.brush-active.panning,
+.viewport.eyedropper-active.panning {
+  cursor: grabbing;
+}
+
+.brush-cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  z-index: 20;
+}
+
+.brush-cursor.eraser {
+  border-style: dashed;
+}
+
+.brush-cursor-inner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  border: 1px dashed rgba(255, 255, 255, 0.65);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.brush-cursor-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.eyedropper-tip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 5px;
+  border-radius: 999px;
+  background: rgba(16, 19, 26, 0.92);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  transform: translate(14px, -34px);
+  z-index: 21;
+}
+
+.eyedropper-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  flex-shrink: 0;
+}
+
+.eyedropper-hex {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: var(--text);
 }
 
 .empty-state {

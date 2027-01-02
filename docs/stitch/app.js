@@ -22,6 +22,15 @@
     panX: 0,
     panY: 0,
     lastLayout: null,
+    brush: {
+      tool: 'none', // 'none' | 'brush' | 'erase' | 'eyedropper'
+      color: '#5b8def',
+      size: 40,
+      opacity: 1,
+      feather: 0.5,
+    },
+    strokes: [], // { tool: 'brush' | 'erase', color, size, opacity, feather, points: [{x, y}] }
+    redoStack: [],
   };
 
   // DOM Elements
@@ -72,9 +81,51 @@
   const zoomLabel = document.getElementById('zoomLabel');
   const toastEl = document.getElementById('toast');
 
+  const strokeCountBadge = document.getElementById('strokeCountBadge');
+  const toolNoneBtn = document.getElementById('toolNoneBtn');
+  const toolBrushBtn = document.getElementById('toolBrushBtn');
+  const toolEraseBtn = document.getElementById('toolEraseBtn');
+  const brushPreviewCanvas = document.getElementById('brushPreviewCanvas');
+  const brushColorRow = document.getElementById('brushColorRow');
+  const brushColorPicker = document.getElementById('brushColorPicker');
+  const brushColorHex = document.getElementById('brushColorHex');
+  const eyedropperBtn = document.getElementById('eyedropperBtn');
+  const brushSizeRange = document.getElementById('brushSizeRange');
+  const brushSizeInput = document.getElementById('brushSizeInput');
+  const brushOpacityRange = document.getElementById('brushOpacityRange');
+  const brushOpacityValue = document.getElementById('brushOpacityValue');
+  const brushFeatherRange = document.getElementById('brushFeatherRange');
+  const brushFeatherValue = document.getElementById('brushFeatherValue');
+  const brushUndoBtn = document.getElementById('brushUndoBtn');
+  const brushRedoBtn = document.getElementById('brushRedoBtn');
+  const brushClearBtn = document.getElementById('brushClearBtn');
+  const brushCursor = document.getElementById('brushCursor');
+  const brushCursorInner = document.getElementById('brushCursorInner');
+  const brushCursorDot = document.getElementById('brushCursorDot');
+  const eyedropperTip = document.getElementById('eyedropperTip');
+  const eyedropperSwatch = document.getElementById('eyedropperSwatch');
+  const eyedropperHex = document.getElementById('eyedropperHex');
+
+  // 复用离屏画布，避免绘制时频繁分配内存
+  const strokeScratchCanvas = document.createElement('canvas');
+  const strokeScratchCtx = strokeScratchCanvas.getContext('2d');
+  const brushLayerCanvas = document.createElement('canvas');
+  const brushLayerCtx = brushLayerCanvas.getContext('2d');
+  const liveBaseCanvas = document.createElement('canvas');
+  const liveBaseCtx = liveBaseCanvas.getContext('2d', { alpha: false });
+  const liveBrushBaseCanvas = document.createElement('canvas');
+  const liveBrushBaseCtx = liveBrushBaseCanvas.getContext('2d');
+  const liveBrushWorkCanvas = document.createElement('canvas');
+  const liveBrushWorkCtx = liveBrushWorkCanvas.getContext('2d');
+
   let toastTimer = null;
   let dragSrcIndex = null;
   let drag = null;
+  let activeStroke = null;
+  let strokeRafId = 0;
+  let isSpaceDown = false;
+  let isAltDown = false;
+  const lastPointer = { clientX: 0, clientY: 0, inside: false, pointerType: 'mouse' };
 
   function showToast(msg) {
     toastEl.textContent = msg;
@@ -181,6 +232,8 @@
       state.cols = 1;
       rowsInput.value = '1';
       colsInput.value = '1';
+      state.strokes = [];
+      state.redoStack = [];
     }
     renderAll();
   }
@@ -195,6 +248,8 @@
     state.cols = 1;
     rowsInput.value = '1';
     colsInput.value = '1';
+    state.strokes = [];
+    state.redoStack = [];
     renderAll();
   }
 
@@ -333,15 +388,222 @@
     };
   }
 
-  function drawStitchedCanvas(canvas, layout, scale = 1) {
-    const w = Math.max(1, Math.round(layout.totalW * scale));
-    const h = Math.max(1, Math.round(layout.totalH * scale));
-    canvas.width = w;
-    canvas.height = h;
+  function hexToRgb(hex) {
+    const clean = hex.replace('#', '');
+    return [
+      parseInt(clean.slice(0, 2), 16),
+      parseInt(clean.slice(2, 4), 16),
+      parseInt(clean.slice(4, 6), 16),
+    ];
+  }
 
-    const ctx = canvas.getContext('2d', { alpha: false });
+  function smoothFalloff(t) {
+    return 0.5 - 0.5 * Math.cos(Math.PI * t);
+  }
+
+  function buildStrokePath(points, layoutLeft, layoutTop, scaleX, scaleY) {
+    const path = new Path2D();
+    const n = points.length;
+    const x0 = (points[0].x - layoutLeft) * scaleX;
+    const y0 = (points[0].y - layoutTop) * scaleY;
+    path.moveTo(x0, y0);
+    if (n === 1) {
+      path.lineTo(x0 + 0.01, y0);
+      return path;
+    }
+    if (n === 2) {
+      path.lineTo((points[1].x - layoutLeft) * scaleX, (points[1].y - layoutTop) * scaleY);
+      return path;
+    }
+    for (let i = 1; i < n - 1; i++) {
+      const cx = (points[i].x - layoutLeft) * scaleX;
+      const cy = (points[i].y - layoutTop) * scaleY;
+      const nx = (points[i + 1].x - layoutLeft) * scaleX;
+      const ny = (points[i + 1].y - layoutTop) * scaleY;
+      path.quadraticCurveTo(cx, cy, (cx + nx) / 2, (cy + ny) / 2);
+    }
+    const last = points[n - 1];
+    path.lineTo((last.x - layoutLeft) * scaleX, (last.y - layoutTop) * scaleY);
+    return path;
+  }
+
+  function computeStrokeRect(stroke, layout, scaleX, scaleY, clipX0, clipY0, clipX1, clipY1) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const p of stroke.points) {
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
+    }
+    const pad = stroke.size / 2 + 2;
+    const x0 = Math.max(clipX0, Math.floor((minX - pad - layout.left) * scaleX));
+    const y0 = Math.max(clipY0, Math.floor((minY - pad - layout.top) * scaleY));
+    const x1 = Math.min(clipX1, Math.ceil((maxX + pad - layout.left) * scaleX));
+    const y1 = Math.min(clipY1, Math.ceil((maxY + pad - layout.top) * scaleY));
+    if (x1 <= x0 || y1 <= y0) return null;
+    return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 };
+  }
+
+  // 在局部离屏画布生成单笔完整不透明的羽化形状，再按 stroke.opacity 一次性合成，
+  // 保证单笔内部自交不叠色、低不透明度无断层、边缘羽化无色偏。
+  function drawSingleStroke(targetCtx, stroke, layout, scaleX, scaleY, originX, originY, clipW, clipH, isExport) {
+    if (!stroke.points.length) return;
+    const rect = computeStrokeRect(
+      stroke, layout, scaleX, scaleY,
+      originX, originY, originX + clipW, originY + clipH
+    );
+    if (!rect) return;
+
+    const { x0, y0, w: bw, h: bh } = rect;
+    if (strokeScratchCanvas.width !== bw || strokeScratchCanvas.height !== bh) {
+      strokeScratchCanvas.width = bw;
+      strokeScratchCanvas.height = bh;
+    } else {
+      strokeScratchCtx.setTransform(1, 0, 0, 1, 0, 0);
+      strokeScratchCtx.clearRect(0, 0, bw, bh);
+    }
+
+    const sctx = strokeScratchCtx;
+    const scaleAvg = (scaleX + scaleY) / 2;
+    const r = Math.max(0.5, (stroke.size / 2) * scaleAvg);
+    const feather = Math.min(1, Math.max(0, stroke.feather));
+    const rInner = r * (1 - feather);
+    const featherPx = r - rInner;
+    const isErase = stroke.tool === 'erase';
+
+    sctx.save();
+    sctx.globalCompositeOperation = 'source-over';
+    sctx.globalAlpha = 1;
+
+    if (stroke.points.length === 1) {
+      const cx = (stroke.points[0].x - layout.left) * scaleX - x0;
+      const cy = (stroke.points[0].y - layout.top) * scaleY - y0;
+      if (featherPx < 0.75) {
+        sctx.fillStyle = isErase ? '#000000' : stroke.color;
+        sctx.beginPath();
+        sctx.arc(cx, cy, r, 0, Math.PI * 2);
+        sctx.fill();
+      } else {
+        const [cr, cg, cb] = isErase ? [0, 0, 0] : hexToRgb(stroke.color);
+        const grad = sctx.createRadialGradient(cx, cy, rInner, cx, cy, r);
+        const stops = 16;
+        for (let i = 0; i <= stops; i++) {
+          const pos = i / stops;
+          const alpha = smoothFalloff(1 - pos);
+          grad.addColorStop(pos, `rgba(${cr},${cg},${cb},${alpha.toFixed(4)})`);
+        }
+        sctx.fillStyle = grad;
+        sctx.beginPath();
+        sctx.arc(cx, cy, r, 0, Math.PI * 2);
+        sctx.fill();
+      }
+    } else {
+      const path = buildStrokePath(stroke.points, layout.left, layout.top, scaleX, scaleY);
+      sctx.setTransform(1, 0, 0, 1, -x0, -y0);
+      sctx.lineCap = 'round';
+      sctx.lineJoin = 'round';
+
+      if (featherPx < 0.75) {
+        sctx.strokeStyle = isErase ? '#000000' : stroke.color;
+        sctx.lineWidth = Math.max(0.5, r * 2);
+        sctx.stroke(path);
+      } else {
+        const maxSteps = isExport ? 80 : 48;
+        const stepPx = isExport ? 1.25 : 1.5;
+        const K = Math.min(maxSteps, Math.max(6, Math.ceil(featherPx / stepPx)));
+        const rEnd = Math.max(r / K, rInner);
+        // 先用纯白绘制纯 Alpha 羽化遮罩，最后 source-in 一次性着色以消除预乘色偏
+        sctx.strokeStyle = '#ffffff';
+        let prevTarget = 0;
+        for (let i = 0; i < K; i++) {
+          const frac = K === 1 ? 1 : i / (K - 1);
+          const ri = r - frac * (r - rEnd);
+          const targetA = smoothFalloff((i + 1) / K);
+          const stepA = i === K - 1 ? 1 : (targetA - prevTarget) / Math.max(1e-6, 1 - prevTarget);
+          prevTarget = targetA;
+          if (stepA <= 0) continue;
+          sctx.lineWidth = Math.max(0.5, ri * 2);
+          sctx.globalAlpha = Math.min(1, stepA);
+          sctx.stroke(path);
+        }
+        if (!isErase) {
+          sctx.setTransform(1, 0, 0, 1, 0, 0);
+          sctx.globalCompositeOperation = 'source-in';
+          sctx.globalAlpha = 1;
+          sctx.fillStyle = stroke.color;
+          sctx.fillRect(0, 0, bw, bh);
+        }
+      }
+    }
+    sctx.restore();
+
+    targetCtx.save();
+    targetCtx.globalCompositeOperation = isErase ? 'destination-out' : 'source-over';
+    targetCtx.globalAlpha = stroke.opacity;
+    targetCtx.drawImage(strokeScratchCanvas, x0 - originX, y0 - originY);
+    targetCtx.restore();
+  }
+
+  function drawBrushStrokes(targetCtx, strokes, layout, w, h, isExport) {
+    if (!strokes || strokes.length === 0) return;
+    const scaleX = w / layout.totalW;
+    const scaleY = h / layout.totalH;
+    const hasEraser = strokes.some((s) => s.tool === 'erase');
+
+    if (!hasEraser) {
+      for (const stroke of strokes) {
+        drawSingleStroke(targetCtx, stroke, layout, scaleX, scaleY, 0, 0, w, h, isExport);
+      }
+      return;
+    }
+
+    // 仅在存在橡皮笔迹时分配独立涂抹层，并裁切到所有涂抹笔迹的联合包围盒
+    let ux0 = w, uy0 = h, ux1 = 0, uy1 = 0;
+    for (const stroke of strokes) {
+      if (stroke.tool !== 'brush') continue;
+      const r = computeStrokeRect(stroke, layout, scaleX, scaleY, 0, 0, w, h);
+      if (!r) continue;
+      if (r.x0 < ux0) ux0 = r.x0;
+      if (r.y0 < uy0) uy0 = r.y0;
+      if (r.x1 > ux1) ux1 = r.x1;
+      if (r.y1 > uy1) uy1 = r.y1;
+    }
+    if (ux1 <= ux0 || uy1 <= uy0) return;
+
+    const lw = ux1 - ux0;
+    const lh = uy1 - uy0;
+    if (brushLayerCanvas.width !== lw || brushLayerCanvas.height !== lh) {
+      brushLayerCanvas.width = lw;
+      brushLayerCanvas.height = lh;
+    } else {
+      brushLayerCtx.clearRect(0, 0, lw, lh);
+    }
+
+    for (const stroke of strokes) {
+      drawSingleStroke(brushLayerCtx, stroke, layout, scaleX, scaleY, ux0, uy0, lw, lh, isExport);
+    }
+
+    targetCtx.save();
+    targetCtx.globalCompositeOperation = 'source-over';
+    targetCtx.globalAlpha = 1;
+    targetCtx.drawImage(brushLayerCanvas, ux0, uy0);
+    targetCtx.restore();
+  }
+
+  function releaseLargeScratchBuffers() {
+    if (strokeScratchCanvas.width > MAX_PREVIEW_DIM || strokeScratchCanvas.height > MAX_PREVIEW_DIM) {
+      strokeScratchCanvas.width = 0;
+      strokeScratchCanvas.height = 0;
+    }
+    if (brushLayerCanvas.width > MAX_PREVIEW_DIM || brushLayerCanvas.height > MAX_PREVIEW_DIM) {
+      brushLayerCanvas.width = 0;
+      brushLayerCanvas.height = 0;
+    }
+  }
+
+  function drawStitchedBase(ctx, layout, w, h, scale, fastQuality) {
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = drag?.item && canvas === previewCanvas ? 'low' : 'high';
+    ctx.imageSmoothingQuality = fastQuality ? 'low' : 'high';
 
     if (layout.free) {
       ctx.fillStyle = state.padColor;
@@ -398,6 +660,23 @@
           }
         }
       }
+    }
+  }
+
+  function drawStitchedCanvas(canvas, layout, scale = 1, isExport = false) {
+    const w = Math.max(1, Math.round(layout.totalW * scale));
+    const h = Math.max(1, Math.round(layout.totalH * scale));
+    canvas.width = w;
+    canvas.height = h;
+
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const fastQuality = !!(drag?.item && canvas === previewCanvas);
+    drawStitchedBase(ctx, layout, w, h, scale, fastQuality);
+    if (state.strokes.length > 0) {
+      drawBrushStrokes(ctx, state.strokes, layout, w, h, isExport);
+    }
+    if (isExport) {
+      releaseLargeScratchBuffers();
     }
   }
 
@@ -516,7 +795,8 @@
     previewCanvas.style.width = `${layout.totalW * state.zoom}px`;
     previewCanvas.style.height = `${layout.totalH * state.zoom}px`;
     canvasStage.style.transform = `translate(${state.panX}px, ${state.panY}px)`;
-    viewport.classList.toggle('pannable', layout.free || state.zoomMode === 'manual');
+    updateViewportCursorState();
+    updateBrushCursorOverlay();
   }
 
   function renderPreview(layout) {
@@ -531,6 +811,10 @@
       warningBar.hidden = true;
       downloadBtn.disabled = true;
       copyBtn.disabled = true;
+      if (state.brush.tool === 'eyedropper') {
+        state.brush.tool = 'brush';
+      }
+      updateBrushUI();
       updateZoomTransform();
       return;
     }
@@ -562,7 +846,8 @@
     const maxDim = Math.max(layout.totalW, layout.totalH);
     const previewScale = Math.min(1, MAX_PREVIEW_DIM / maxDim, drag?.item ? state.zoom : 1);
 
-    drawStitchedCanvas(previewCanvas, layout, previewScale);
+    drawStitchedCanvas(previewCanvas, layout, previewScale, false);
+    updateBrushUI();
     updateZoomTransform();
   }
 
@@ -581,7 +866,7 @@
       }
       const outCanvas = document.createElement('canvas');
       try {
-        drawStitchedCanvas(outCanvas, layout, 1);
+        drawStitchedCanvas(outCanvas, layout, 1, true);
       } catch (err) {
         reject(new Error('生成大图失败，可能超出浏览器画布内存限制'));
         return;
@@ -821,6 +1106,287 @@
   bindColorPair(gapColorPicker, gapColorHex, 'gapColor');
   bindColorPair(padColorPicker, padColorHex, 'padColor');
 
+  // ── 涂抹画笔控制与预览 ──
+  function isEyedropperActive() {
+    if (!state.lastLayout || isSpaceDown) return false;
+    if (state.brush.tool === 'eyedropper') return true;
+    return (state.brush.tool === 'brush' || state.brush.tool === 'erase') && isAltDown;
+  }
+
+  function updateViewportCursorState() {
+    const layout = state.lastLayout;
+    const tool = state.brush.tool;
+    const hasLayout = !!layout;
+    const brushMode = hasLayout && (tool === 'brush' || tool === 'erase');
+    const eyedropMode = hasLayout && isEyedropperActive();
+    viewport.classList.toggle('pannable', hasLayout && tool === 'none' && (layout.free || state.zoomMode === 'manual'));
+    viewport.classList.toggle('brush-active', brushMode && !eyedropMode);
+    viewport.classList.toggle('eyedropper-active', eyedropMode);
+    viewport.classList.toggle('space-panning', hasLayout && tool !== 'none' && isSpaceDown);
+  }
+
+  function renderBrushPreviewStrip() {
+    const cssW = brushPreviewCanvas.clientWidth || 280;
+    const cssH = brushPreviewCanvas.clientHeight || 44;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(1, Math.round(cssW * dpr));
+    const h = Math.max(1, Math.round(cssH * dpr));
+    if (brushPreviewCanvas.width !== w || brushPreviewCanvas.height !== h) {
+      brushPreviewCanvas.width = w;
+      brushPreviewCanvas.height = h;
+    }
+    const ctx = brushPreviewCanvas.getContext('2d');
+    ctx.clearRect(0, 0, w, h);
+
+    const previewDiam = Math.max(4, Math.min(30, 4 + Math.sqrt(state.brush.size) * 1.15));
+    const miniLayout = { left: 0, top: 0, totalW: cssW, totalH: cssH };
+    const pts = [];
+    const startX = Math.max(24, previewDiam * 0.75 + 14);
+    const endX = cssW - startX;
+    const steps = 18;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const x = startX + (endX - startX) * t;
+      const y = cssH / 2 + Math.sin(t * Math.PI * 2) * Math.min(6, (cssH - previewDiam) * 0.35);
+      pts.push({ x, y });
+    }
+
+    if (state.brush.tool === 'erase') {
+      // 先画一条半透明色带，再展示橡皮羽化擦除效果
+      ctx.fillStyle = 'rgba(91, 141, 239, 0.55)';
+      ctx.fillRect(0, Math.round(h * 0.2), w, Math.round(h * 0.6));
+      drawSingleStroke(ctx, {
+        tool: 'erase',
+        color: '#000000',
+        size: previewDiam,
+        opacity: state.brush.opacity,
+        feather: state.brush.feather,
+        points: pts,
+      }, miniLayout, dpr, dpr, 0, 0, w, h, false);
+    } else {
+      drawSingleStroke(ctx, {
+        tool: 'brush',
+        color: state.brush.color,
+        size: previewDiam,
+        opacity: state.brush.opacity,
+        feather: state.brush.feather,
+        points: pts,
+      }, miniLayout, dpr, dpr, 0, 0, w, h, false);
+    }
+  }
+
+  function updateBrushUI() {
+    const tool = state.brush.tool;
+    const count = state.strokes.length;
+    const hasLayout = !!state.lastLayout;
+
+    strokeCountBadge.hidden = count === 0;
+    strokeCountBadge.textContent = `${count} 笔`;
+
+    const toolButtons = [
+      [toolNoneBtn, 'none'],
+      [toolBrushBtn, 'brush'],
+      [toolEraseBtn, 'erase'],
+    ];
+    for (const [btn, key] of toolButtons) {
+      const active = tool === key;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+
+    eyedropperBtn.disabled = !hasLayout;
+    eyedropperBtn.classList.toggle('active', tool === 'eyedropper');
+    eyedropperBtn.setAttribute('aria-pressed', String(tool === 'eyedropper'));
+    brushColorRow.classList.toggle('muted', tool === 'erase');
+
+    brushUndoBtn.disabled = count === 0;
+    brushRedoBtn.disabled = state.redoStack.length === 0;
+    brushClearBtn.disabled = count === 0;
+
+    updateViewportCursorState();
+    updateBrushCursorOverlay();
+    renderBrushPreviewStrip();
+  }
+
+  function setBrushTool(nextTool) {
+    if (nextTool === 'eyedropper' && !state.lastLayout) {
+      showToast('请先上传图片再吸取颜色');
+      return;
+    }
+    state.brush.tool = nextTool;
+    updateBrushUI();
+  }
+
+  function setBrushColor(hex) {
+    state.brush.color = hex;
+    brushColorPicker.value = hex;
+    brushColorHex.value = hex;
+    renderBrushPreviewStrip();
+  }
+
+  function setBrushSize(nextSize) {
+    const clamped = Math.min(2000, Math.max(1, Math.round(nextSize)));
+    state.brush.size = clamped;
+    brushSizeInput.value = String(clamped);
+    brushSizeRange.value = String(Math.min(500, clamped));
+    updateBrushCursorOverlay();
+    renderBrushPreviewStrip();
+  }
+
+  function sampleCanvasColor(clientX, clientY) {
+    if (!state.lastLayout || previewCanvas.width === 0 || previewCanvas.height === 0) return null;
+    const rect = previewCanvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    if (clientX < rect.left || clientX >= rect.right || clientY < rect.top || clientY >= rect.bottom) {
+      return null;
+    }
+    const px = Math.min(
+      previewCanvas.width - 1,
+      Math.max(0, Math.floor(((clientX - rect.left) / rect.width) * previewCanvas.width))
+    );
+    const py = Math.min(
+      previewCanvas.height - 1,
+      Math.max(0, Math.floor(((clientY - rect.top) / rect.height) * previewCanvas.height))
+    );
+    const ctx = previewCanvas.getContext('2d', { alpha: false });
+    const data = ctx.getImageData(px, py, 1, 1).data;
+    return '#' + [data[0], data[1], data[2]].map((v) => v.toString(16).padStart(2, '0')).join('');
+  }
+
+  function updateBrushCursorOverlay() {
+    const layout = state.lastLayout;
+    const canShow = !!(layout && lastPointer.inside && lastPointer.pointerType !== 'touch' && !isSpaceDown && !drag);
+    if (!canShow) {
+      brushCursor.hidden = true;
+      eyedropperTip.hidden = true;
+      return;
+    }
+
+    const vpRect = viewport.getBoundingClientRect();
+    const vx = lastPointer.clientX - vpRect.left;
+    const vy = lastPointer.clientY - vpRect.top;
+
+    if (isEyedropperActive()) {
+      brushCursor.hidden = true;
+      const sampled = sampleCanvasColor(lastPointer.clientX, lastPointer.clientY);
+      if (sampled) {
+        eyedropperTip.hidden = false;
+        const flipX = vx > vpRect.width - 120;
+        const flipY = vy < 48;
+        eyedropperTip.style.left = `${vx}px`;
+        eyedropperTip.style.top = `${vy}px`;
+        eyedropperTip.style.transform = `translate(${flipX ? '-115%' : '14px'}, ${flipY ? '16px' : '-34px'})`;
+        eyedropperSwatch.style.background = sampled;
+        eyedropperHex.textContent = sampled.toUpperCase();
+      } else {
+        eyedropperTip.hidden = true;
+      }
+      return;
+    }
+
+    eyedropperTip.hidden = true;
+    const tool = state.brush.tool;
+    if (tool !== 'brush' && tool !== 'erase') {
+      brushCursor.hidden = true;
+      return;
+    }
+
+    const outerDiam = Math.max(4, state.brush.size * state.zoom);
+    brushCursor.hidden = false;
+    brushCursor.classList.toggle('eraser', tool === 'erase');
+    brushCursor.style.left = `${vx}px`;
+    brushCursor.style.top = `${vy}px`;
+    brushCursor.style.width = `${outerDiam}px`;
+    brushCursor.style.height = `${outerDiam}px`;
+
+    const feather = state.brush.feather;
+    const innerDiam = outerDiam * (1 - feather);
+    const showInner = feather > 0 && feather < 1 && innerDiam >= 4 && (outerDiam - innerDiam) >= 4;
+    brushCursorInner.hidden = !showInner;
+    brushCursorDot.hidden = outerDiam < 12;
+    if (showInner) {
+      brushCursorInner.style.width = `${innerDiam}px`;
+      brushCursorInner.style.height = `${innerDiam}px`;
+    }
+  }
+
+  function undoStroke() {
+    if (state.strokes.length === 0) return;
+    state.redoStack.push(state.strokes.pop());
+    renderPreview(computeLayout());
+  }
+
+  function redoStroke() {
+    if (state.redoStack.length === 0) return;
+    state.strokes.push(state.redoStack.pop());
+    renderPreview(computeLayout());
+  }
+
+  function clearAllStrokes() {
+    if (state.strokes.length === 0) return;
+    state.strokes = [];
+    state.redoStack = [];
+    renderPreview(computeLayout());
+    showToast('已清空全部涂抹笔迹');
+  }
+
+  toolNoneBtn.addEventListener('click', () => setBrushTool('none'));
+  toolBrushBtn.addEventListener('click', () => setBrushTool('brush'));
+  toolEraseBtn.addEventListener('click', () => setBrushTool('erase'));
+  eyedropperBtn.addEventListener('click', () => {
+    setBrushTool(state.brush.tool === 'eyedropper' ? 'brush' : 'eyedropper');
+  });
+
+  brushColorPicker.addEventListener('input', () => {
+    setBrushColor(brushColorPicker.value.toLowerCase());
+  });
+  brushColorHex.addEventListener('input', () => {
+    const normalized = normalizeHex(brushColorHex.value);
+    if (normalized) {
+      state.brush.color = normalized;
+      brushColorPicker.value = normalized;
+      renderBrushPreviewStrip();
+    }
+  });
+  brushColorHex.addEventListener('blur', () => {
+    brushColorHex.value = state.brush.color;
+  });
+
+  brushSizeRange.addEventListener('input', () => {
+    setBrushSize(clampInt(brushSizeRange.value, 1, 500, 40));
+  });
+  brushSizeInput.addEventListener('input', () => {
+    const n = parseInt(brushSizeInput.value, 10);
+    if (Number.isFinite(n) && n >= 1) {
+      state.brush.size = Math.min(2000, n);
+      brushSizeRange.value = String(Math.min(500, state.brush.size));
+      updateBrushCursorOverlay();
+      renderBrushPreviewStrip();
+    }
+  });
+  brushSizeInput.addEventListener('blur', () => {
+    setBrushSize(clampInt(brushSizeInput.value, 1, 2000, state.brush.size));
+  });
+
+  brushOpacityRange.addEventListener('input', () => {
+    const pct = clampInt(brushOpacityRange.value, 1, 100, 100);
+    state.brush.opacity = pct / 100;
+    brushOpacityValue.textContent = `${pct}%`;
+    renderBrushPreviewStrip();
+  });
+
+  brushFeatherRange.addEventListener('input', () => {
+    const pct = clampInt(brushFeatherRange.value, 0, 100, 50);
+    state.brush.feather = pct / 100;
+    brushFeatherValue.textContent = `${pct}%`;
+    updateBrushCursorOverlay();
+    renderBrushPreviewStrip();
+  });
+
+  brushUndoBtn.addEventListener('click', undoStroke);
+  brushRedoBtn.addEventListener('click', redoStroke);
+  brushClearBtn.addEventListener('click', clearAllStrokes);
+
   // ── 导出按钮 ──
   downloadBtn.addEventListener('click', handleDownload);
   copyBtn.addEventListener('click', handleCopy);
@@ -848,10 +1414,69 @@
   viewport.addEventListener('wheel', (e) => {
     if (!state.lastLayout) return;
     e.preventDefault();
-    if (drag) return;
+    if (drag || activeStroke) return;
     const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
     setManualZoom(state.zoom * factor);
   }, { passive: false });
+
+  // 阻止中键在浏览器触发默认自动滚动或辅助点击行为
+  viewport.addEventListener('mousedown', (e) => {
+    if (e.button === 1) {
+      e.preventDefault();
+    }
+  });
+  viewport.addEventListener('auxclick', (e) => {
+    if (e.button === 1) {
+      e.preventDefault();
+    }
+  });
+
+  // ── 实时涂抹绘制管线 ──
+  function renderActiveStrokeFrame() {
+    strokeRafId = 0;
+    if (!activeStroke) return;
+    const { stroke, layout, w, h, scaleX, scaleY } = activeStroke;
+    const pctx = previewCanvas.getContext('2d', { alpha: false });
+
+    if (stroke.tool === 'brush') {
+      pctx.drawImage(liveBaseCanvas, 0, 0);
+      drawSingleStroke(pctx, stroke, layout, scaleX, scaleY, 0, 0, w, h, false);
+    } else {
+      liveBrushWorkCtx.clearRect(0, 0, w, h);
+      liveBrushWorkCtx.drawImage(liveBrushBaseCanvas, 0, 0);
+      drawSingleStroke(liveBrushWorkCtx, stroke, layout, scaleX, scaleY, 0, 0, w, h, false);
+      pctx.drawImage(liveBaseCanvas, 0, 0);
+      pctx.drawImage(liveBrushWorkCanvas, 0, 0);
+    }
+  }
+
+  function scheduleActiveStrokeRender() {
+    if (!strokeRafId) {
+      strokeRafId = requestAnimationFrame(renderActiveStrokeFrame);
+    }
+  }
+
+  function finishActiveStroke() {
+    if (!activeStroke) return;
+    if (strokeRafId) {
+      cancelAnimationFrame(strokeRafId);
+      strokeRafId = 0;
+    }
+    const finished = activeStroke;
+    activeStroke = null;
+    state.strokes.push(finished.stroke);
+    state.redoStack = [];
+
+    // 立即释放实时预览缓冲内存
+    liveBaseCanvas.width = 0;
+    liveBaseCanvas.height = 0;
+    liveBrushBaseCanvas.width = 0;
+    liveBrushBaseCanvas.height = 0;
+    liveBrushWorkCanvas.width = 0;
+    liveBrushWorkCanvas.height = 0;
+
+    renderPreview(computeLayout());
+  }
 
   // 每个方向独立选择最近的边缘或中心线，容差按屏幕像素计算。
   function snapAxis(item, axis, size, value, guide, disabled) {
@@ -885,7 +1510,105 @@
 
   viewport.addEventListener('pointerdown', (e) => {
     const layout = state.lastLayout;
-    if (!layout || drag || e.button !== 0 || (!layout.free && state.zoomMode !== 'manual')) return;
+    if (!layout || drag || activeStroke) return;
+
+    lastPointer.clientX = e.clientX;
+    lastPointer.clientY = e.clientY;
+    lastPointer.inside = true;
+    lastPointer.pointerType = e.pointerType || 'mouse';
+
+    // 中键拖拽随时平移画布，不拖拽图片、不触发涂抹
+    if (e.button === 1) {
+      e.preventDefault();
+      drag = {
+        id: e.pointerId, button: 1, item: undefined, layout, startX: e.clientX, startY: e.clientY,
+        panX: state.panX, panY: state.panY,
+      };
+      viewport.classList.add('panning');
+      updateBrushCursorOverlay();
+      viewport.setPointerCapture(e.pointerId);
+      return;
+    }
+
+    if (e.button !== 0) return;
+
+    const tool = state.brush.tool;
+
+    // 画笔/橡皮/吸管模式下按住空格临时平移画布
+    if (tool !== 'none' && isSpaceDown) {
+      drag = {
+        id: e.pointerId, button: 0, item: undefined, layout, startX: e.clientX, startY: e.clientY,
+        panX: state.panX, panY: state.panY,
+      };
+      viewport.classList.add('panning');
+      updateBrushCursorOverlay();
+      viewport.setPointerCapture(e.pointerId);
+      return;
+    }
+
+    // 吸管模式或画笔/橡皮模式下按住 Alt 点击画布吸色
+    if (tool === 'eyedropper' || (tool !== 'none' && e.altKey)) {
+      const sampled = sampleCanvasColor(e.clientX, e.clientY);
+      if (sampled) {
+        setBrushColor(sampled);
+        showToast(`已吸取颜色 ${sampled.toUpperCase()}`);
+        if (tool === 'eyedropper') {
+          setBrushTool('brush');
+        }
+      } else {
+        showToast('请点击画布区域吸取颜色');
+      }
+      return;
+    }
+
+    // 画笔 / 橡皮涂抹
+    if (tool === 'brush' || tool === 'erase') {
+      if (tool === 'erase' && state.strokes.length === 0) {
+        showToast('当前没有可擦除的涂抹内容');
+        return;
+      }
+
+      const rect = previewCanvas.getBoundingClientRect();
+      const wx = layout.left + (e.clientX - rect.left) / state.zoom;
+      const wy = layout.top + (e.clientY - rect.top) / state.zoom;
+      const w = previewCanvas.width;
+      const h = previewCanvas.height;
+      const scaleX = w / layout.totalW;
+      const scaleY = h / layout.totalH;
+
+      const stroke = {
+        tool,
+        color: state.brush.color,
+        size: state.brush.size,
+        opacity: state.brush.opacity,
+        feather: state.brush.feather,
+        points: [{ x: wx, y: wy }],
+      };
+
+      if (tool === 'brush') {
+        liveBaseCanvas.width = w;
+        liveBaseCanvas.height = h;
+        liveBaseCtx.drawImage(previewCanvas, 0, 0);
+      } else {
+        const maxDim = Math.max(layout.totalW, layout.totalH);
+        const previewScale = Math.min(1, MAX_PREVIEW_DIM / maxDim);
+        liveBaseCanvas.width = w;
+        liveBaseCanvas.height = h;
+        drawStitchedBase(liveBaseCtx, layout, w, h, previewScale, false);
+        liveBrushBaseCanvas.width = w;
+        liveBrushBaseCanvas.height = h;
+        drawBrushStrokes(liveBrushBaseCtx, state.strokes, layout, w, h, false);
+        liveBrushWorkCanvas.width = w;
+        liveBrushWorkCanvas.height = h;
+      }
+
+      activeStroke = { id: e.pointerId, stroke, layout, w, h, scaleX, scaleY };
+      viewport.setPointerCapture(e.pointerId);
+      renderActiveStrokeFrame();
+      return;
+    }
+
+    if (!layout.free && state.zoomMode !== 'manual') return;
     let item;
     if (layout.free && !e.shiftKey) {
       const rect = previewCanvas.getBoundingClientRect();
@@ -895,7 +1618,7 @@
         x >= img.x && x < img.x + img.width && y >= img.y && y < img.y + img.height);
     }
     drag = {
-      id: e.pointerId, item, layout, startX: e.clientX, startY: e.clientY,
+      id: e.pointerId, button: 0, item, layout, startX: e.clientX, startY: e.clientY,
       x: item?.x, y: item?.y, panX: state.panX, panY: state.panY,
     };
     viewport.classList.add('panning');
@@ -903,6 +1626,26 @@
   });
 
   viewport.addEventListener('pointermove', (e) => {
+    lastPointer.clientX = e.clientX;
+    lastPointer.clientY = e.clientY;
+    lastPointer.inside = true;
+    lastPointer.pointerType = e.pointerType || 'mouse';
+    updateBrushCursorOverlay();
+
+    if (activeStroke?.id === e.pointerId) {
+      const { stroke, layout } = activeStroke;
+      const rect = previewCanvas.getBoundingClientRect();
+      const wx = layout.left + (e.clientX - rect.left) / state.zoom;
+      const wy = layout.top + (e.clientY - rect.top) / state.zoom;
+      const prev = stroke.points[stroke.points.length - 1];
+      const minStep = Math.max(0.75, Math.min(stroke.size * 0.08, 2 / state.zoom));
+      if (Math.hypot(wx - prev.x, wy - prev.y) >= minStep) {
+        stroke.points.push({ x: wx, y: wy });
+        scheduleActiveStrokeRender();
+      }
+      return;
+    }
+
     if (drag?.id !== e.pointerId) return;
     const { item, layout } = drag;
     const dx = e.clientX - drag.startX;
@@ -935,19 +1678,143 @@
     renderPreview(next);
   });
 
-  viewport.addEventListener('lostpointercapture', (e) => {
-    if (drag?.id !== e.pointerId) return;
+  function finishDrag() {
+    if (!drag) return;
     const moved = !selection.hidden;
     drag = null;
     selection.hidden = true;
     viewport.classList.remove('panning');
+    updateBrushCursorOverlay();
     if (moved) renderPreview(computeLayout());
+  }
+
+  viewport.addEventListener('pointerup', (e) => {
+    if (activeStroke?.id === e.pointerId && e.button === 0) {
+      if (viewport.hasPointerCapture(e.pointerId)) {
+        viewport.releasePointerCapture(e.pointerId);
+      }
+      finishActiveStroke();
+      return;
+    }
+    if (drag?.id === e.pointerId && e.button === drag.button) {
+      if (viewport.hasPointerCapture(e.pointerId)) {
+        viewport.releasePointerCapture(e.pointerId);
+      }
+      finishDrag();
+    }
+  });
+
+  viewport.addEventListener('pointerleave', () => {
+    lastPointer.inside = false;
+    brushCursor.hidden = true;
+    eyedropperTip.hidden = true;
+  });
+
+  viewport.addEventListener('lostpointercapture', (e) => {
+    if (activeStroke?.id === e.pointerId) {
+      finishActiveStroke();
+      return;
+    }
+    if (drag?.id === e.pointerId) {
+      finishDrag();
+    }
+  });
+
+  // ── 键盘快捷键 ──
+  function isTextInputTarget(el) {
+    if (!el) return false;
+    if (el.isContentEditable) return true;
+    if (el.tagName === 'TEXTAREA') return true;
+    if (el.tagName === 'INPUT') {
+      const t = (el.type || '').toLowerCase();
+      return !['range', 'checkbox', 'radio', 'button', 'submit', 'color', 'file'].includes(t);
+    }
+    return false;
+  }
+
+  window.addEventListener('keydown', (e) => {
+    const key = e.key.toLowerCase();
+    const textEditing = isTextInputTarget(e.target);
+
+    if ((e.ctrlKey || e.metaKey) && !textEditing) {
+      if (key === 'z') {
+        if (e.shiftKey) {
+          if (state.redoStack.length > 0) {
+            e.preventDefault();
+            redoStroke();
+          }
+        } else if (state.strokes.length > 0) {
+          e.preventDefault();
+          undoStroke();
+        }
+        return;
+      }
+      if (key === 'y' && state.redoStack.length > 0) {
+        e.preventDefault();
+        redoStroke();
+        return;
+      }
+    }
+
+    if (e.key === 'Alt') {
+      if (!isAltDown) {
+        isAltDown = true;
+        updateViewportCursorState();
+        updateBrushCursorOverlay();
+      }
+      return;
+    }
+
+    if (textEditing || e.target?.tagName === 'SELECT') return;
+
+    if (e.code === 'Space' && state.brush.tool !== 'none' && (lastPointer.inside || e.target?.tagName !== 'BUTTON')) {
+      e.preventDefault();
+      if (!isSpaceDown) {
+        isSpaceDown = true;
+        updateViewportCursorState();
+        updateBrushCursorOverlay();
+      }
+      return;
+    }
+
+    if (e.key === '[' || e.key === ']') {
+      const delta = state.brush.size < 20 ? 2 : state.brush.size < 100 ? 5 : 15;
+      setBrushSize(state.brush.size + (e.key === ']' ? delta : -delta));
+      return;
+    }
+
+    if (e.key === 'Escape' && state.brush.tool !== 'none') {
+      setBrushTool(state.brush.tool === 'eyedropper' ? 'brush' : 'none');
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space' && isSpaceDown) {
+      isSpaceDown = false;
+      updateViewportCursorState();
+      updateBrushCursorOverlay();
+    }
+    if (e.key === 'Alt' && isAltDown) {
+      isAltDown = false;
+      updateViewportCursorState();
+      updateBrushCursorOverlay();
+    }
+  });
+
+  window.addEventListener('blur', () => {
+    if (isSpaceDown || isAltDown) {
+      isSpaceDown = false;
+      isAltDown = false;
+      updateViewportCursorState();
+      updateBrushCursorOverlay();
+    }
   });
 
   window.addEventListener('resize', () => {
     if (state.zoomMode === 'fit') {
       updateZoomTransform();
     }
+    renderBrushPreviewStrip();
   });
 
   renderAll();

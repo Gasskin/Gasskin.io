@@ -113,7 +113,77 @@
             </div>
           </div>
           <p class="field-note grid-only">每格取最大宽高，原图居中，空白处填色。</p>
-          <p class="field-note free-only">拖动图片自动吸附边缘和中心线，按住 Alt 暂停吸附。拖动空白处可平移，按住 Shift 可从图片上平移。</p>
+          <p class="field-note free-only">拖动图片自动吸附边缘和中心线，按住 Alt 暂停吸附。中键拖拽或拖动空白处可平移，按住 Shift 也可从图片上平移。</p>
+        </section>
+
+        <!-- 涂抹画笔 -->
+        <section class="panel" id="brushPanel">
+          <div class="panel-title-row">
+            <h2>涂抹画笔</h2>
+            <span class="badge" id="strokeCountBadge" hidden>0 笔</span>
+          </div>
+
+          <div class="tool-segmented" role="group" aria-label="画笔工具">
+            <button type="button" class="tool-btn active" id="toolNoneBtn" data-tool="none" aria-pressed="true">浏览</button>
+            <button type="button" class="tool-btn" id="toolBrushBtn" data-tool="brush" aria-pressed="false">画笔</button>
+            <button type="button" class="tool-btn" id="toolEraseBtn" data-tool="erase" aria-pressed="false">橡皮</button>
+          </div>
+
+          <div class="brush-preview-box" aria-hidden="true">
+            <canvas id="brushPreviewCanvas" width="280" height="44"></canvas>
+          </div>
+
+          <div class="color-field brush-color-row" id="brushColorRow">
+            <span class="field-label">画笔颜色</span>
+            <div class="color-control">
+              <input type="color" id="brushColorPicker" value="#5b8def" aria-label="选择画笔颜色" />
+              <input type="text" id="brushColorHex" value="#5b8def" maxlength="7" spellcheck="false" aria-label="画笔颜色十六进制值" />
+              <button type="button" class="btn-icon" id="eyedropperBtn" title="从画布吸色（画笔模式下也可按住 Alt 点击）" aria-label="吸管取色" aria-pressed="false" disabled>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m2 22 1-1h3l9-9"/>
+                  <path d="M3 21v-3l9-9"/>
+                  <path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="brush-sliders">
+            <div class="slider-field">
+              <div class="slider-header">
+                <label class="field-label" for="brushSizeRange">画笔大小</label>
+                <div class="slider-number-wrap">
+                  <input type="number" id="brushSizeInput" min="1" max="2000" step="1" value="40" aria-label="画笔大小像素值" />
+                  <span class="slider-unit">px</span>
+                </div>
+              </div>
+              <input type="range" id="brushSizeRange" min="1" max="500" step="1" value="40" />
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-header">
+                <label class="field-label" for="brushOpacityRange">不透明度</label>
+                <span class="slider-value" id="brushOpacityValue">100%</span>
+              </div>
+              <input type="range" id="brushOpacityRange" min="1" max="100" step="1" value="100" />
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-header">
+                <label class="field-label" for="brushFeatherRange">边缘羽化</label>
+                <span class="slider-value" id="brushFeatherValue">50%</span>
+              </div>
+              <input type="range" id="brushFeatherRange" min="0" max="100" step="1" value="50" />
+            </div>
+          </div>
+
+          <div class="brush-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="brushUndoBtn" title="撤销上一笔 (Ctrl+Z)" disabled>撤销</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="brushRedoBtn" title="重做 (Ctrl+Y)" disabled>重做</button>
+            <button type="button" class="btn btn-danger-ghost btn-sm" id="brushClearBtn" title="清空全部涂抹笔迹" disabled>清空涂抹</button>
+          </div>
+
+          <p class="field-note">开启画笔后在画布涂抹；鼠标中键或按住 <kbd>Space</kbd> 可平移，<kbd>Alt</kbd> 点击吸色，<kbd>[</kbd> / <kbd>]</kbd> 调大小。</p>
         </section>
       </div>
 
@@ -181,6 +251,14 @@
             <div id="guideX" hidden></div>
             <div id="guideY" hidden></div>
           </div>
+        </div>
+        <div class="brush-cursor" id="brushCursor" hidden aria-hidden="true">
+          <div class="brush-cursor-inner" id="brushCursorInner"></div>
+          <div class="brush-cursor-dot" id="brushCursorDot"></div>
+        </div>
+        <div class="eyedropper-tip" id="eyedropperTip" hidden aria-hidden="true">
+          <span class="eyedropper-swatch" id="eyedropperSwatch"></span>
+          <span class="eyedropper-hex" id="eyedropperHex">#FFFFFF</span>
         </div>
       </div>
     </main>
