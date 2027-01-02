@@ -809,7 +809,7 @@ input[type="range"]::-moz-range-thumb {
 .viewport.brush-active {
   touch-action: none;
   user-select: none;
-  cursor: none;
+  cursor: crosshair;
 }
 
 .viewport.lasso-active {
@@ -844,7 +844,7 @@ input[type="range"]::-moz-range-thumb {
   border: 1px solid rgba(255, 255, 255, 0.9);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(0, 0, 0, 0.45);
   pointer-events: none;
-  transform: translate(-50%, -50%);
+  will-change: transform;
   z-index: 20;
 }
 
@@ -864,16 +864,7 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .brush-cursor-dot {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.95);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
+  display: none;
 }
 
 .eyedropper-tip {
@@ -889,7 +880,7 @@ input[type="range"]::-moz-range-thumb {
   border: 1px solid var(--border-strong);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
   pointer-events: none;
-  transform: translate(14px, -34px);
+  will-change: transform;
   z-index: 21;
 }
 

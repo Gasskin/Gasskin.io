@@ -103,7 +103,6 @@
   const brushClearBtn = document.getElementById('brushClearBtn');
   const brushCursor = document.getElementById('brushCursor');
   const brushCursorInner = document.getElementById('brushCursorInner');
-  const brushCursorDot = document.getElementById('brushCursorDot');
   const eyedropperTip = document.getElementById('eyedropperTip');
   const eyedropperSwatch = document.getElementById('eyedropperSwatch');
   const eyedropperHex = document.getElementById('eyedropperHex');
@@ -125,8 +124,16 @@
   let drag = null;
   let activeStroke = null;
   let strokeRafId = 0;
+  let cursorRafId = 0;
   let isSpaceDown = false;
   let isAltDown = false;
+  let cachedViewportRect = null;
+  let cachedCanvasRect = null;
+  let eyedropperSnapshot = null; // { width, height, data }
+  let lastCursorOuterDiam = -1;
+  let lastCursorInnerDiam = -1;
+  let lastCursorShowInner = null;
+  let lastCursorIsErase = null;
   const lastPointer = { clientX: 0, clientY: 0, inside: false, pointerType: 'mouse' };
 
   function showToast(msg) {
@@ -888,8 +895,9 @@
     previewCanvas.style.width = `${layout.totalW * state.zoom}px`;
     previewCanvas.style.height = `${layout.totalH * state.zoom}px`;
     canvasStage.style.transform = `translate(${state.panX}px, ${state.panY}px)`;
+    cachedCanvasRect = null;
     updateViewportCursorState();
-    updateBrushCursorOverlay();
+    updateBrushCursorOverlay(true);
   }
 
   function renderPreview(layout) {
@@ -940,6 +948,9 @@
     const previewScale = Math.min(1, MAX_PREVIEW_DIM / maxDim, drag?.item ? state.zoom : 1);
 
     drawStitchedCanvas(previewCanvas, layout, previewScale, false);
+    eyedropperSnapshot = null;
+    cachedViewportRect = null;
+    cachedCanvasRect = null;
     updateBrushUI();
     updateZoomTransform();
   }
@@ -1368,28 +1379,65 @@
     renderBrushPreviewStrip();
   }
 
+  function invalidateViewportRect() {
+    cachedViewportRect = null;
+    cachedCanvasRect = null;
+  }
+
+  function getViewportRect() {
+    if (!cachedViewportRect) {
+      cachedViewportRect = viewport.getBoundingClientRect();
+    }
+    return cachedViewportRect;
+  }
+
+  function getCanvasRect() {
+    if (!cachedCanvasRect) {
+      cachedCanvasRect = previewCanvas.getBoundingClientRect();
+    }
+    return cachedCanvasRect;
+  }
+
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(invalidateViewportRect).observe(viewport);
+  }
+
   function sampleCanvasColor(clientX, clientY) {
     if (!state.lastLayout || previewCanvas.width === 0 || previewCanvas.height === 0) return null;
-    const rect = previewCanvas.getBoundingClientRect();
+    const rect = getCanvasRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
     if (clientX < rect.left || clientX >= rect.right || clientY < rect.top || clientY >= rect.bottom) {
       return null;
     }
-    const px = Math.min(
-      previewCanvas.width - 1,
-      Math.max(0, Math.floor(((clientX - rect.left) / rect.width) * previewCanvas.width))
-    );
-    const py = Math.min(
-      previewCanvas.height - 1,
-      Math.max(0, Math.floor(((clientY - rect.top) / rect.height) * previewCanvas.height))
-    );
-    const ctx = previewCanvas.getContext('2d', { alpha: false });
-    const data = ctx.getImageData(px, py, 1, 1).data;
-    return '#' + [data[0], data[1], data[2]].map((v) => v.toString(16).padStart(2, '0')).join('');
+    const w = previewCanvas.width;
+    const h = previewCanvas.height;
+    const px = Math.min(w - 1, Math.max(0, Math.floor(((clientX - rect.left) / rect.width) * w)));
+    const py = Math.min(h - 1, Math.max(0, Math.floor(((clientY - rect.top) / rect.height) * h)));
+
+    // 悬停吸色时缓存一次画布像素快照，避免每次 pointermove 触发 GPU->CPU 回读阻塞主线程
+    if (!eyedropperSnapshot || eyedropperSnapshot.width !== w || eyedropperSnapshot.height !== h) {
+      const ctx = previewCanvas.getContext('2d', { alpha: false });
+      eyedropperSnapshot = {
+        width: w,
+        height: h,
+        data: ctx.getImageData(0, 0, w, h).data,
+      };
+    }
+    const offset = (py * w + px) * 4;
+    const data = eyedropperSnapshot.data;
+    return '#' + [data[offset], data[offset + 1], data[offset + 2]]
+      .map((v) => v.toString(16).padStart(2, '0'))
+      .join('');
   }
 
-  function updateBrushCursorOverlay() {
+  function flushBrushCursorOverlay() {
+    cursorRafId = 0;
     const layout = state.lastLayout;
+    const eyedropActive = isEyedropperActive();
+    if (!eyedropActive) {
+      eyedropperSnapshot = null;
+    }
+
     const canShow = !!(layout && lastPointer.inside && lastPointer.pointerType !== 'touch' && !isSpaceDown && !drag);
     if (!canShow) {
       brushCursor.hidden = true;
@@ -1397,20 +1445,25 @@
       return;
     }
 
-    const vpRect = viewport.getBoundingClientRect();
+    const vpRect = getViewportRect();
     const vx = lastPointer.clientX - vpRect.left;
     const vy = lastPointer.clientY - vpRect.top;
+    if (vx < 0 || vy < 0 || vx > vpRect.width || vy > vpRect.height) {
+      brushCursor.hidden = true;
+      eyedropperTip.hidden = true;
+      return;
+    }
 
-    if (isEyedropperActive()) {
+    if (eyedropActive) {
       brushCursor.hidden = true;
       const sampled = sampleCanvasColor(lastPointer.clientX, lastPointer.clientY);
       if (sampled) {
         eyedropperTip.hidden = false;
         const flipX = vx > vpRect.width - 120;
         const flipY = vy < 48;
-        eyedropperTip.style.left = `${vx}px`;
-        eyedropperTip.style.top = `${vy}px`;
-        eyedropperTip.style.transform = `translate(${flipX ? '-115%' : '14px'}, ${flipY ? '16px' : '-34px'})`;
+        const tx = Math.round(flipX ? vx - 108 : vx + 14);
+        const ty = Math.round(flipY ? vy + 16 : vy - 34);
+        eyedropperTip.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
         eyedropperSwatch.style.background = sampled;
         eyedropperHex.textContent = sampled.toUpperCase();
       } else {
@@ -1426,22 +1479,46 @@
       return;
     }
 
-    const outerDiam = Math.max(4, state.brush.size * state.zoom);
+    const outerDiam = Math.max(4, Math.round(state.brush.size * state.zoom * 10) / 10);
+    const isErase = tool === 'erase';
     brushCursor.hidden = false;
-    brushCursor.classList.toggle('eraser', tool === 'erase');
-    brushCursor.style.left = `${vx}px`;
-    brushCursor.style.top = `${vy}px`;
-    brushCursor.style.width = `${outerDiam}px`;
-    brushCursor.style.height = `${outerDiam}px`;
+    if (isErase !== lastCursorIsErase) {
+      brushCursor.classList.toggle('eraser', isErase);
+      lastCursorIsErase = isErase;
+    }
+    if (outerDiam !== lastCursorOuterDiam) {
+      brushCursor.style.width = `${outerDiam}px`;
+      brushCursor.style.height = `${outerDiam}px`;
+      lastCursorOuterDiam = outerDiam;
+    }
+    const half = outerDiam / 2;
+    brushCursor.style.transform = `translate3d(${(vx - half).toFixed(1)}px, ${(vy - half).toFixed(1)}px, 0)`;
 
     const feather = state.brush.feather;
-    const innerDiam = outerDiam * (1 - feather);
+    const innerDiam = Math.round(outerDiam * (1 - feather) * 10) / 10;
     const showInner = feather > 0 && feather < 1 && innerDiam >= 4 && (outerDiam - innerDiam) >= 4;
-    brushCursorInner.hidden = !showInner;
-    brushCursorDot.hidden = outerDiam < 12;
-    if (showInner) {
+    if (showInner !== lastCursorShowInner) {
+      brushCursorInner.hidden = !showInner;
+      lastCursorShowInner = showInner;
+    }
+    if (showInner && innerDiam !== lastCursorInnerDiam) {
       brushCursorInner.style.width = `${innerDiam}px`;
       brushCursorInner.style.height = `${innerDiam}px`;
+      lastCursorInnerDiam = innerDiam;
+    }
+  }
+
+  function updateBrushCursorOverlay(immediate = false) {
+    if (immediate) {
+      if (cursorRafId) {
+        cancelAnimationFrame(cursorRafId);
+        cursorRafId = 0;
+      }
+      flushBrushCursorOverlay();
+      return;
+    }
+    if (!cursorRafId) {
+      cursorRafId = requestAnimationFrame(flushBrushCursorOverlay);
     }
   }
 
@@ -1754,7 +1831,7 @@
         panX: state.panX, panY: state.panY,
       };
       viewport.classList.add('panning');
-      updateBrushCursorOverlay();
+      updateBrushCursorOverlay(true);
       viewport.setPointerCapture(e.pointerId);
       return;
     }
@@ -1770,7 +1847,7 @@
         panX: state.panX, panY: state.panY,
       };
       viewport.classList.add('panning');
-      updateBrushCursorOverlay();
+      updateBrushCursorOverlay(true);
       viewport.setPointerCapture(e.pointerId);
       return;
     }
@@ -1834,7 +1911,7 @@
         liveBrushWorkCanvas.height = h;
       }
 
-      activeStroke = { id: e.pointerId, stroke, layout, w, h, scaleX, scaleY };
+      activeStroke = { id: e.pointerId, stroke, layout, w, h, scaleX, scaleY, canvasRect: rect };
       viewport.setPointerCapture(e.pointerId);
       renderActiveStrokeFrame();
       return;
@@ -1865,10 +1942,9 @@
     updateBrushCursorOverlay();
 
     if (activeStroke?.id === e.pointerId) {
-      const { stroke, layout } = activeStroke;
-      const rect = previewCanvas.getBoundingClientRect();
-      const wx = layout.left + (e.clientX - rect.left) / state.zoom;
-      const wy = layout.top + (e.clientY - rect.top) / state.zoom;
+      const { stroke, layout, canvasRect } = activeStroke;
+      const wx = layout.left + (e.clientX - canvasRect.left) / state.zoom;
+      const wy = layout.top + (e.clientY - canvasRect.top) / state.zoom;
       const prev = stroke.points[stroke.points.length - 1];
       const minStep = stroke.tool === 'lasso'
         ? Math.max(1.5, 2.5 / state.zoom)
@@ -1940,8 +2016,13 @@
 
   viewport.addEventListener('pointerleave', () => {
     lastPointer.inside = false;
+    if (cursorRafId) {
+      cancelAnimationFrame(cursorRafId);
+      cursorRafId = 0;
+    }
     brushCursor.hidden = true;
     eyedropperTip.hidden = true;
+    eyedropperSnapshot = null;
   });
 
   viewport.addEventListener('lostpointercapture', (e) => {
@@ -2050,7 +2131,10 @@
     }
   });
 
+  window.addEventListener('scroll', invalidateViewportRect, { passive: true });
+
   window.addEventListener('resize', () => {
+    invalidateViewportRect();
     if (state.zoomMode === 'fit') {
       updateZoomTransform();
     }
