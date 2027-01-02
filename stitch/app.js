@@ -23,13 +23,13 @@
     panY: 0,
     lastLayout: null,
     brush: {
-      tool: 'none', // 'none' | 'brush' | 'erase' | 'eyedropper'
+      tool: 'none', // 'none' | 'brush' | 'lasso' | 'erase' | 'eyedropper'
       color: '#5b8def',
       size: 40,
       opacity: 1,
       feather: 0.5,
     },
-    strokes: [], // { tool: 'brush' | 'erase', color, size, opacity, feather, points: [{x, y}] }
+    strokes: [], // { tool: 'brush' | 'lasso' | 'erase', color, size, opacity, feather, points: [{x, y}] }
     redoStack: [],
   };
 
@@ -84,12 +84,14 @@
   const strokeCountBadge = document.getElementById('strokeCountBadge');
   const toolNoneBtn = document.getElementById('toolNoneBtn');
   const toolBrushBtn = document.getElementById('toolBrushBtn');
+  const toolLassoBtn = document.getElementById('toolLassoBtn');
   const toolEraseBtn = document.getElementById('toolEraseBtn');
   const brushPreviewCanvas = document.getElementById('brushPreviewCanvas');
   const brushColorRow = document.getElementById('brushColorRow');
   const brushColorPicker = document.getElementById('brushColorPicker');
   const brushColorHex = document.getElementById('brushColorHex');
   const eyedropperBtn = document.getElementById('eyedropperBtn');
+  const brushSizeLabel = document.getElementById('brushSizeLabel');
   const brushSizeRange = document.getElementById('brushSizeRange');
   const brushSizeInput = document.getElementById('brushSizeInput');
   const brushOpacityRange = document.getElementById('brushOpacityRange');
@@ -427,6 +429,23 @@
     return path;
   }
 
+  function buildLassoPath(points, layoutLeft, layoutTop, scaleX, scaleY) {
+    const path = new Path2D();
+    if (!points.length) return path;
+    path.moveTo((points[0].x - layoutLeft) * scaleX, (points[0].y - layoutTop) * scaleY);
+    for (let i = 1; i < points.length; i++) {
+      path.lineTo((points[i].x - layoutLeft) * scaleX, (points[i].y - layoutTop) * scaleY);
+    }
+    if (points.length >= 3) path.closePath();
+    return path;
+  }
+
+  function getLassoBlurPx(stroke, scaleAvg) {
+    const feather = Math.min(1, Math.max(0, stroke.feather));
+    if (feather <= 0) return 0;
+    return Math.min(120 * scaleAvg, (stroke.size / 2) * feather * 0.6 * scaleAvg);
+  }
+
   function computeStrokeRect(stroke, layout, scaleX, scaleY, clipX0, clipY0, clipX1, clipY1) {
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     for (const p of stroke.points) {
@@ -435,23 +454,53 @@
       if (p.x > maxX) maxX = p.x;
       if (p.y > maxY) maxY = p.y;
     }
-    const pad = stroke.size / 2 + 2;
-    const x0 = Math.max(clipX0, Math.floor((minX - pad - layout.left) * scaleX));
-    const y0 = Math.max(clipY0, Math.floor((minY - pad - layout.top) * scaleY));
-    const x1 = Math.min(clipX1, Math.ceil((maxX + pad - layout.left) * scaleX));
-    const y1 = Math.min(clipY1, Math.ceil((maxY + pad - layout.top) * scaleY));
+    let padPxX, padPxY;
+    if (stroke.tool === 'lasso') {
+      const blurPx = getLassoBlurPx(stroke, (scaleX + scaleY) / 2);
+      const pad = blurPx >= 0.5 ? Math.ceil(blurPx * 3 + 4) : 2;
+      padPxX = pad;
+      padPxY = pad;
+    } else {
+      const padWorld = stroke.size / 2 + 2;
+      padPxX = padWorld * scaleX;
+      padPxY = padWorld * scaleY;
+    }
+    const x0 = Math.max(clipX0, Math.floor((minX - layout.left) * scaleX - padPxX));
+    const y0 = Math.max(clipY0, Math.floor((minY - layout.top) * scaleY - padPxY));
+    const x1 = Math.min(clipX1, Math.ceil((maxX - layout.left) * scaleX + padPxX));
+    const y1 = Math.min(clipY1, Math.ceil((maxY - layout.top) * scaleY + padPxY));
     if (x1 <= x0 || y1 <= y0) return null;
     return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 };
   }
 
-  // 在局部离屏画布生成单笔完整不透明的羽化形状，再按 stroke.opacity 一次性合成，
-  // 保证单笔内部自交不叠色、低不透明度无断层、边缘羽化无色偏。
+  // 在局部离屏画布生成单笔/选区完整不透明的羽化形状，再合成到独立涂抹层：
+  // 涂抹使用 destination-out + lighter，使任意多次重叠涂抹保持 A_out = (1 - m)*A_dst + m*opacity，
+  // 保证同不透明度下多次涂抹只显示一次效果、不叠色发实，同时边缘羽化自然无色偏。
   function drawSingleStroke(targetCtx, stroke, layout, scaleX, scaleY, originX, originY, clipW, clipH, isExport) {
     if (!stroke.points.length) return;
-    const rect = computeStrokeRect(
+    if (stroke.tool === 'lasso' && stroke.points.length < 3) return;
+
+    const scaleAvg = (scaleX + scaleY) / 2;
+    const isErase = stroke.tool === 'erase';
+    const isLasso = stroke.tool === 'lasso';
+    const lassoBlurPx = isLasso ? getLassoBlurPx(stroke, scaleAvg) : 0;
+    const edgeMargin = isLasso && lassoBlurPx >= 0.5 ? Math.ceil(lassoBlurPx * 3 + 4) : 0;
+
+    // 先判断与目标绘制区域是否有交集，无交集则直接跳过
+    const visibleRect = computeStrokeRect(
       stroke, layout, scaleX, scaleY,
       originX, originY, originX + clipW, originY + clipH
     );
+    if (!visibleRect) return;
+
+    // 选区带羽化时允许离屏缓冲超出画布边缘，避免高斯模糊把画布边缘向内淡化
+    const rect = edgeMargin > 0
+      ? computeStrokeRect(
+        stroke, layout, scaleX, scaleY,
+        originX - edgeMargin, originY - edgeMargin,
+        originX + clipW + edgeMargin, originY + clipH + edgeMargin
+      )
+      : visibleRect;
     if (!rect) return;
 
     const { x0, y0, w: bw, h: bh } = rect;
@@ -464,18 +513,59 @@
     }
 
     const sctx = strokeScratchCtx;
-    const scaleAvg = (scaleX + scaleY) / 2;
     const r = Math.max(0.5, (stroke.size / 2) * scaleAvg);
     const feather = Math.min(1, Math.max(0, stroke.feather));
     const rInner = r * (1 - feather);
     const featherPx = r - rInner;
-    const isErase = stroke.tool === 'erase';
 
     sctx.save();
     sctx.globalCompositeOperation = 'source-over';
     sctx.globalAlpha = 1;
 
-    if (stroke.points.length === 1) {
+    if (isLasso) {
+      const path = buildLassoPath(stroke.points, layout.left, layout.top, scaleX, scaleY);
+      sctx.setTransform(1, 0, 0, 1, -x0, -y0);
+      if (lassoBlurPx >= 0.5 && typeof sctx.filter === 'string') {
+        sctx.filter = `blur(${lassoBlurPx.toFixed(2)}px)`;
+        sctx.fillStyle = '#ffffff';
+        sctx.fill(path, 'nonzero');
+        sctx.filter = 'none';
+        sctx.setTransform(1, 0, 0, 1, 0, 0);
+        sctx.globalCompositeOperation = 'source-in';
+        sctx.globalAlpha = 1;
+        sctx.fillStyle = stroke.color;
+        sctx.fillRect(0, 0, bw, bh);
+      } else if (featherPx >= 0.75) {
+        // 不支持 ctx.filter 的环境回退到外扩同心羽化
+        const maxSteps = isExport ? 48 : 32;
+        const K = Math.min(maxSteps, Math.max(6, Math.ceil(featherPx / 1.5)));
+        sctx.strokeStyle = '#ffffff';
+        sctx.lineCap = 'round';
+        sctx.lineJoin = 'round';
+        let prevTarget = 0;
+        for (let i = 0; i < K; i++) {
+          const frac = K === 1 ? 1 : i / (K - 1);
+          const strokeW = Math.max(0.5, 2 * featherPx * (1 - frac));
+          const targetA = smoothFalloff((i + 1) / K);
+          const stepA = i === K - 1 ? 1 : (targetA - prevTarget) / Math.max(1e-6, 1 - prevTarget);
+          prevTarget = targetA;
+          if (stepA <= 0) continue;
+          sctx.lineWidth = strokeW;
+          sctx.globalAlpha = Math.min(1, stepA);
+          sctx.stroke(path);
+        }
+        sctx.globalAlpha = 1;
+        sctx.fillStyle = '#ffffff';
+        sctx.fill(path, 'nonzero');
+        sctx.setTransform(1, 0, 0, 1, 0, 0);
+        sctx.globalCompositeOperation = 'source-in';
+        sctx.fillStyle = stroke.color;
+        sctx.fillRect(0, 0, bw, bh);
+      } else {
+        sctx.fillStyle = stroke.color;
+        sctx.fill(path, 'nonzero');
+      }
+    } else if (stroke.points.length === 1) {
       const cx = (stroke.points[0].x - layout.left) * scaleX - x0;
       const cy = (stroke.points[0].y - layout.top) * scaleY - y0;
       if (featherPx < 0.75) {
@@ -538,9 +628,19 @@
     sctx.restore();
 
     targetCtx.save();
-    targetCtx.globalCompositeOperation = isErase ? 'destination-out' : 'source-over';
-    targetCtx.globalAlpha = stroke.opacity;
-    targetCtx.drawImage(strokeScratchCanvas, x0 - originX, y0 - originY);
+    if (isErase) {
+      targetCtx.globalCompositeOperation = 'destination-out';
+      targetCtx.globalAlpha = stroke.opacity;
+      targetCtx.drawImage(strokeScratchCanvas, x0 - originX, y0 - originY);
+    } else {
+      // 两步不叠加合成：先按羽化遮罩清除旧图层比例 m，再以目标不透明度写入新色
+      targetCtx.globalCompositeOperation = 'destination-out';
+      targetCtx.globalAlpha = 1;
+      targetCtx.drawImage(strokeScratchCanvas, x0 - originX, y0 - originY);
+      targetCtx.globalCompositeOperation = 'lighter';
+      targetCtx.globalAlpha = stroke.opacity;
+      targetCtx.drawImage(strokeScratchCanvas, x0 - originX, y0 - originY);
+    }
     targetCtx.restore();
   }
 
@@ -548,19 +648,12 @@
     if (!strokes || strokes.length === 0) return;
     const scaleX = w / layout.totalW;
     const scaleY = h / layout.totalH;
-    const hasEraser = strokes.some((s) => s.tool === 'erase');
 
-    if (!hasEraser) {
-      for (const stroke of strokes) {
-        drawSingleStroke(targetCtx, stroke, layout, scaleX, scaleY, 0, 0, w, h, isExport);
-      }
-      return;
-    }
-
-    // 仅在存在橡皮笔迹时分配独立涂抹层，并裁切到所有涂抹笔迹的联合包围盒
+    // 统一在独立透明涂抹层合成（按所有绘制/选区的联合包围盒裁切），
+    // 确保多次涂抹不叠加、橡皮仅擦除涂抹层且不损伤底图。
     let ux0 = w, uy0 = h, ux1 = 0, uy1 = 0;
     for (const stroke of strokes) {
-      if (stroke.tool !== 'brush') continue;
+      if (stroke.tool === 'erase') continue;
       const r = computeStrokeRect(stroke, layout, scaleX, scaleY, 0, 0, w, h);
       if (!r) continue;
       if (r.x0 < ux0) ux0 = r.x0;
@@ -1107,10 +1200,12 @@
   bindColorPair(padColorPicker, padColorHex, 'padColor');
 
   // ── 涂抹画笔控制与预览 ──
+  let lastPaintTool = 'brush';
+
   function isEyedropperActive() {
     if (!state.lastLayout || isSpaceDown) return false;
     if (state.brush.tool === 'eyedropper') return true;
-    return (state.brush.tool === 'brush' || state.brush.tool === 'erase') && isAltDown;
+    return (state.brush.tool === 'brush' || state.brush.tool === 'lasso' || state.brush.tool === 'erase') && isAltDown;
   }
 
   function updateViewportCursorState() {
@@ -1118,9 +1213,11 @@
     const tool = state.brush.tool;
     const hasLayout = !!layout;
     const brushMode = hasLayout && (tool === 'brush' || tool === 'erase');
+    const lassoMode = hasLayout && tool === 'lasso';
     const eyedropMode = hasLayout && isEyedropperActive();
     viewport.classList.toggle('pannable', hasLayout && tool === 'none' && (layout.free || state.zoomMode === 'manual'));
     viewport.classList.toggle('brush-active', brushMode && !eyedropMode);
+    viewport.classList.toggle('lasso-active', lassoMode && !eyedropMode);
     viewport.classList.toggle('eyedropper-active', eyedropMode);
     viewport.classList.toggle('space-panning', hasLayout && tool !== 'none' && isSpaceDown);
   }
@@ -1140,6 +1237,39 @@
 
     const previewDiam = Math.max(4, Math.min(30, 4 + Math.sqrt(state.brush.size) * 1.15));
     const miniLayout = { left: 0, top: 0, totalW: cssW, totalH: cssH };
+
+    if (state.brush.tool === 'lasso') {
+      // 选区填充预览：展示闭合选区轮廓及当前颜色/不透明度/羽化填充效果
+      const cx = cssW / 2;
+      const cy = cssH / 2;
+      const rx = Math.min(cssW * 0.34, 88);
+      const ry = Math.min(cssH * 0.32, 13);
+      const lassoPts = [];
+      const segs = 28;
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const wobble = 1 + 0.08 * Math.sin(a * 3);
+        lassoPts.push({ x: cx + Math.cos(a) * rx * wobble, y: cy + Math.sin(a) * ry * wobble });
+      }
+      drawSingleStroke(ctx, {
+        tool: 'lasso',
+        color: state.brush.color,
+        size: Math.min(26, previewDiam),
+        opacity: state.brush.opacity,
+        feather: state.brush.feather,
+        points: lassoPts,
+      }, miniLayout, dpr, dpr, 0, 0, w, h, false);
+
+      const outline = buildLassoPath(lassoPts, 0, 0, dpr, dpr);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.lineWidth = Math.max(1, dpr);
+      ctx.setLineDash([4 * dpr, 3 * dpr]);
+      ctx.stroke(outline);
+      ctx.restore();
+      return;
+    }
+
     const pts = [];
     const startX = Math.max(24, previewDiam * 0.75 + 14);
     const endX = cssW - startX;
@@ -1186,6 +1316,7 @@
     const toolButtons = [
       [toolNoneBtn, 'none'],
       [toolBrushBtn, 'brush'],
+      [toolLassoBtn, 'lasso'],
       [toolEraseBtn, 'erase'],
     ];
     for (const [btn, key] of toolButtons) {
@@ -1194,6 +1325,7 @@
       btn.setAttribute('aria-pressed', String(active));
     }
 
+    brushSizeLabel.textContent = tool === 'lasso' ? '羽化范围' : '画笔大小';
     eyedropperBtn.disabled = !hasLayout;
     eyedropperBtn.classList.toggle('active', tool === 'eyedropper');
     eyedropperBtn.setAttribute('aria-pressed', String(tool === 'eyedropper'));
@@ -1212,6 +1344,9 @@
     if (nextTool === 'eyedropper' && !state.lastLayout) {
       showToast('请先上传图片再吸取颜色');
       return;
+    }
+    if (nextTool === 'brush' || nextTool === 'lasso') {
+      lastPaintTool = nextTool;
     }
     state.brush.tool = nextTool;
     updateBrushUI();
@@ -1332,9 +1467,10 @@
 
   toolNoneBtn.addEventListener('click', () => setBrushTool('none'));
   toolBrushBtn.addEventListener('click', () => setBrushTool('brush'));
+  toolLassoBtn.addEventListener('click', () => setBrushTool('lasso'));
   toolEraseBtn.addEventListener('click', () => setBrushTool('erase'));
   eyedropperBtn.addEventListener('click', () => {
-    setBrushTool(state.brush.tool === 'eyedropper' ? 'brush' : 'eyedropper');
+    setBrushTool(state.brush.tool === 'eyedropper' ? lastPaintTool : 'eyedropper');
   });
 
   brushColorPicker.addEventListener('input', () => {
@@ -1432,28 +1568,111 @@
   });
 
   // ── 实时涂抹绘制管线 ──
+  let suppressContextMenuOnce = false;
+
+  function renderLiveLassoPreview(pctx, stroke, layout, scaleX, scaleY) {
+    const pts = stroke.points;
+    if (!pts.length) return;
+    const path = buildLassoPath(pts, layout.left, layout.top, scaleX, scaleY);
+    const pxScale = Math.max(1, ((scaleX + scaleY) / 2) / Math.max(0.05, state.zoom));
+
+    pctx.save();
+    if (pts.length >= 3) {
+      pctx.fillStyle = stroke.color;
+      pctx.globalAlpha = Math.min(0.28, stroke.opacity * 0.45);
+      pctx.fill(path, 'nonzero');
+    }
+    pctx.globalAlpha = 0.85;
+    pctx.strokeStyle = 'rgba(0, 0, 0, 0.78)';
+    pctx.lineWidth = Math.max(2, 2.2 * pxScale);
+    pctx.lineJoin = 'round';
+    pctx.lineCap = 'round';
+    pctx.stroke(path);
+
+    pctx.globalAlpha = 0.95;
+    pctx.strokeStyle = '#ffffff';
+    pctx.lineWidth = Math.max(1.2, 1.3 * pxScale);
+    pctx.setLineDash([6 * pxScale, 4 * pxScale]);
+    pctx.stroke(path);
+    pctx.setLineDash([]);
+
+    const sx = (pts[0].x - layout.left) * scaleX;
+    const sy = (pts[0].y - layout.top) * scaleY;
+    pctx.beginPath();
+    pctx.arc(sx, sy, Math.max(3, 3.2 * pxScale), 0, Math.PI * 2);
+    pctx.fillStyle = '#ffffff';
+    pctx.fill();
+    pctx.strokeStyle = 'rgba(0, 0, 0, 0.8)';
+    pctx.lineWidth = Math.max(1, 1.2 * pxScale);
+    pctx.stroke();
+    pctx.restore();
+  }
+
   function renderActiveStrokeFrame() {
     strokeRafId = 0;
     if (!activeStroke) return;
     const { stroke, layout, w, h, scaleX, scaleY } = activeStroke;
     const pctx = previewCanvas.getContext('2d', { alpha: false });
 
-    if (stroke.tool === 'brush') {
+    if (stroke.tool === 'lasso') {
       pctx.drawImage(liveBaseCanvas, 0, 0);
-      drawSingleStroke(pctx, stroke, layout, scaleX, scaleY, 0, 0, w, h, false);
-    } else {
-      liveBrushWorkCtx.clearRect(0, 0, w, h);
-      liveBrushWorkCtx.drawImage(liveBrushBaseCanvas, 0, 0);
-      drawSingleStroke(liveBrushWorkCtx, stroke, layout, scaleX, scaleY, 0, 0, w, h, false);
-      pctx.drawImage(liveBaseCanvas, 0, 0);
-      pctx.drawImage(liveBrushWorkCanvas, 0, 0);
+      if (liveBrushBaseCanvas.width > 0) {
+        pctx.drawImage(liveBrushBaseCanvas, 0, 0);
+      }
+      renderLiveLassoPreview(pctx, stroke, layout, scaleX, scaleY);
+      return;
     }
+
+    liveBrushWorkCtx.clearRect(0, 0, w, h);
+    if (liveBrushBaseCanvas.width > 0) {
+      liveBrushWorkCtx.drawImage(liveBrushBaseCanvas, 0, 0);
+    }
+    drawSingleStroke(liveBrushWorkCtx, stroke, layout, scaleX, scaleY, 0, 0, w, h, false);
+    pctx.drawImage(liveBaseCanvas, 0, 0);
+    pctx.drawImage(liveBrushWorkCanvas, 0, 0);
   }
 
   function scheduleActiveStrokeRender() {
     if (!strokeRafId) {
       strokeRafId = requestAnimationFrame(renderActiveStrokeFrame);
     }
+  }
+
+  function releaseLiveStrokeBuffers() {
+    liveBaseCanvas.width = 0;
+    liveBaseCanvas.height = 0;
+    liveBrushBaseCanvas.width = 0;
+    liveBrushBaseCanvas.height = 0;
+    liveBrushWorkCanvas.width = 0;
+    liveBrushWorkCanvas.height = 0;
+  }
+
+  function isValidLasso(points) {
+    if (points.length < 3) return false;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const p of points) {
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
+    }
+    const threshold = Math.max(3, 4 / state.zoom);
+    return Math.max(maxX - minX, maxY - minY) >= threshold;
+  }
+
+  function cancelActiveStroke() {
+    if (!activeStroke) return;
+    const pointerId = activeStroke.id;
+    if (strokeRafId) {
+      cancelAnimationFrame(strokeRafId);
+      strokeRafId = 0;
+    }
+    activeStroke = null;
+    if (viewport.hasPointerCapture(pointerId)) {
+      viewport.releasePointerCapture(pointerId);
+    }
+    releaseLiveStrokeBuffers();
+    renderPreview(computeLayout());
   }
 
   function finishActiveStroke() {
@@ -1464,19 +1683,21 @@
     }
     const finished = activeStroke;
     activeStroke = null;
-    state.strokes.push(finished.stroke);
-    state.redoStack = [];
-
-    // 立即释放实时预览缓冲内存
-    liveBaseCanvas.width = 0;
-    liveBaseCanvas.height = 0;
-    liveBrushBaseCanvas.width = 0;
-    liveBrushBaseCanvas.height = 0;
-    liveBrushWorkCanvas.width = 0;
-    liveBrushWorkCanvas.height = 0;
-
+    const valid = finished.stroke.tool !== 'lasso' || isValidLasso(finished.stroke.points);
+    if (valid) {
+      state.strokes.push(finished.stroke);
+      state.redoStack = [];
+    }
+    releaseLiveStrokeBuffers();
     renderPreview(computeLayout());
   }
+
+  viewport.addEventListener('contextmenu', (e) => {
+    if (suppressContextMenuOnce) {
+      suppressContextMenuOnce = false;
+      e.preventDefault();
+    }
+  });
 
   // 每个方向独立选择最近的边缘或中心线，容差按屏幕像素计算。
   function snapAxis(item, axis, size, value, guide, disabled) {
@@ -1509,6 +1730,14 @@
   }
 
   viewport.addEventListener('pointerdown', (e) => {
+    // 圈选过程中点击右键取消本次选区
+    if (e.button === 2 && activeStroke?.stroke.tool === 'lasso') {
+      e.preventDefault();
+      suppressContextMenuOnce = true;
+      cancelActiveStroke();
+      return;
+    }
+
     const layout = state.lastLayout;
     if (!layout || drag || activeStroke) return;
 
@@ -1534,7 +1763,7 @@
 
     const tool = state.brush.tool;
 
-    // 画笔/橡皮/吸管模式下按住空格临时平移画布
+    // 画笔/选区/橡皮/吸管模式下按住空格临时平移画布
     if (tool !== 'none' && isSpaceDown) {
       drag = {
         id: e.pointerId, button: 0, item: undefined, layout, startX: e.clientX, startY: e.clientY,
@@ -1546,14 +1775,14 @@
       return;
     }
 
-    // 吸管模式或画笔/橡皮模式下按住 Alt 点击画布吸色
+    // 吸管模式或画笔/选区/橡皮模式下按住 Alt 点击画布吸色
     if (tool === 'eyedropper' || (tool !== 'none' && e.altKey)) {
       const sampled = sampleCanvasColor(e.clientX, e.clientY);
       if (sampled) {
         setBrushColor(sampled);
         showToast(`已吸取颜色 ${sampled.toUpperCase()}`);
         if (tool === 'eyedropper') {
-          setBrushTool('brush');
+          setBrushTool(lastPaintTool);
         }
       } else {
         showToast('请点击画布区域吸取颜色');
@@ -1561,8 +1790,8 @@
       return;
     }
 
-    // 画笔 / 橡皮涂抹
-    if (tool === 'brush' || tool === 'erase') {
+    // 画笔 / 选区 / 橡皮
+    if (tool === 'brush' || tool === 'lasso' || tool === 'erase') {
       if (tool === 'erase' && state.strokes.length === 0) {
         showToast('当前没有可擦除的涂抹内容');
         return;
@@ -1585,19 +1814,22 @@
         points: [{ x: wx, y: wy }],
       };
 
-      if (tool === 'brush') {
-        liveBaseCanvas.width = w;
-        liveBaseCanvas.height = h;
+      liveBaseCanvas.width = w;
+      liveBaseCanvas.height = h;
+      if (state.strokes.length === 0) {
         liveBaseCtx.drawImage(previewCanvas, 0, 0);
+        liveBrushBaseCanvas.width = 0;
+        liveBrushBaseCanvas.height = 0;
       } else {
         const maxDim = Math.max(layout.totalW, layout.totalH);
         const previewScale = Math.min(1, MAX_PREVIEW_DIM / maxDim);
-        liveBaseCanvas.width = w;
-        liveBaseCanvas.height = h;
         drawStitchedBase(liveBaseCtx, layout, w, h, previewScale, false);
         liveBrushBaseCanvas.width = w;
         liveBrushBaseCanvas.height = h;
         drawBrushStrokes(liveBrushBaseCtx, state.strokes, layout, w, h, false);
+      }
+
+      if (tool !== 'lasso') {
         liveBrushWorkCanvas.width = w;
         liveBrushWorkCanvas.height = h;
       }
@@ -1638,7 +1870,9 @@
       const wx = layout.left + (e.clientX - rect.left) / state.zoom;
       const wy = layout.top + (e.clientY - rect.top) / state.zoom;
       const prev = stroke.points[stroke.points.length - 1];
-      const minStep = Math.max(0.75, Math.min(stroke.size * 0.08, 2 / state.zoom));
+      const minStep = stroke.tool === 'lasso'
+        ? Math.max(1.5, 2.5 / state.zoom)
+        : Math.max(0.75, Math.min(stroke.size * 0.08, 2 / state.zoom));
       if (Math.hypot(wx - prev.x, wy - prev.y) >= minStep) {
         stroke.points.push({ x: wx, y: wy });
         scheduleActiveStrokeRender();
@@ -1783,8 +2017,14 @@
       return;
     }
 
-    if (e.key === 'Escape' && state.brush.tool !== 'none') {
-      setBrushTool(state.brush.tool === 'eyedropper' ? 'brush' : 'none');
+    if (e.key === 'Escape') {
+      if (activeStroke) {
+        cancelActiveStroke();
+        return;
+      }
+      if (state.brush.tool !== 'none') {
+        setBrushTool(state.brush.tool === 'eyedropper' ? lastPaintTool : 'none');
+      }
     }
   });
 

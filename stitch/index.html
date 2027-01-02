@@ -126,6 +126,7 @@
           <div class="tool-segmented" role="group" aria-label="画笔工具">
             <button type="button" class="tool-btn active" id="toolNoneBtn" data-tool="none" aria-pressed="true">浏览</button>
             <button type="button" class="tool-btn" id="toolBrushBtn" data-tool="brush" aria-pressed="false">画笔</button>
+            <button type="button" class="tool-btn" id="toolLassoBtn" data-tool="lasso" aria-pressed="false">选区</button>
             <button type="button" class="tool-btn" id="toolEraseBtn" data-tool="erase" aria-pressed="false">橡皮</button>
           </div>
 
@@ -151,7 +152,7 @@
           <div class="brush-sliders">
             <div class="slider-field">
               <div class="slider-header">
-                <label class="field-label" for="brushSizeRange">画笔大小</label>
+                <label class="field-label" id="brushSizeLabel" for="brushSizeRange">画笔大小</label>
                 <div class="slider-number-wrap">
                   <input type="number" id="brushSizeInput" min="1" max="2000" step="1" value="40" aria-label="画笔大小像素值" />
                   <span class="slider-unit">px</span>
@@ -183,7 +184,7 @@
             <button type="button" class="btn btn-danger-ghost btn-sm" id="brushClearBtn" title="清空全部涂抹笔迹" disabled>清空涂抹</button>
           </div>
 
-          <p class="field-note">开启画笔后在画布涂抹；鼠标中键或按住 <kbd>Space</kbd> 可平移，<kbd>Alt</kbd> 点击吸色，<kbd>[</kbd> / <kbd>]</kbd> 调大小。</p>
+          <p class="field-note">画笔涂抹，选区圈选松手直接填充；同区域多次涂抹不叠加。中键或 <kbd>Space</kbd> 平移，<kbd>Alt</kbd> 吸色，<kbd>[</kbd> / <kbd>]</kbd> 调大小。</p>
         </section>
       </div>
 

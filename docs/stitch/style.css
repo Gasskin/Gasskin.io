@@ -426,7 +426,7 @@ input[type="text"]:focus {
 /* ── Brush Panel ── */
 .tool-segmented {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   padding: 3px;
   background: var(--bg);
@@ -437,7 +437,7 @@ input[type="text"]:focus {
 .tool-btn {
   border: none;
   border-radius: 6px;
-  padding: 6px 8px;
+  padding: 6px 4px;
   font-size: 12px;
   font-weight: 600;
   color: var(--muted);
@@ -812,6 +812,12 @@ input[type="range"]::-moz-range-thumb {
   cursor: none;
 }
 
+.viewport.lasso-active {
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+}
+
 .viewport.eyedropper-active {
   touch-action: none;
   user-select: none;
@@ -819,11 +825,13 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .viewport.brush-active.space-panning,
+.viewport.lasso-active.space-panning,
 .viewport.eyedropper-active.space-panning {
   cursor: grab;
 }
 
 .viewport.brush-active.panning,
+.viewport.lasso-active.panning,
 .viewport.eyedropper-active.panning {
   cursor: grabbing;
 }
